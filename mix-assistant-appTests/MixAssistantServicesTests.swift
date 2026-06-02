@@ -33,6 +33,41 @@ struct MixAssistantServicesTests {
         #expect(FileManager.default.fileExists(atPath: candidates[0].url.path))
     }
 
+    @Test func zipImportExtractsEntriesWithDataDescriptors() async throws {
+        let directory = try temporaryDirectory()
+        let source = directory.appendingPathComponent("vocal.wav")
+        try writeSineWave(to: source, frequency: 330)
+        let archive = directory.appendingPathComponent("streamed-stems.zip")
+        try writeStoredZipWithDataDescriptor(entries: ["Vocals/vocal.wav": Data(contentsOf: source)], to: archive)
+
+        let service = MixAssistantFileImportService(temporaryDirectory: directory.appendingPathComponent("extract", isDirectory: true))
+        let candidates = try await service.importCandidates(from: [archive])
+
+        #expect(candidates.count == 1)
+        #expect(candidates[0].url.lastPathComponent == "vocal.wav")
+        #expect(candidates[0].sourceArchiveURL == archive)
+        #expect(FileManager.default.fileExists(atPath: candidates[0].url.path))
+    }
+
+    @Test func zipImportSkipsMacOSAppleDoubleMetadataEntries() async throws {
+        let directory = try temporaryDirectory()
+        let source = directory.appendingPathComponent("kick.wav")
+        try writeSineWave(to: source, frequency: 80)
+        let archive = directory.appendingPathComponent("macos-stems.zip")
+        let audioData = try Data(contentsOf: source)
+        try writeStoredZip(entries: [
+            "Stems/kick.wav": audioData,
+            "Stems/._kick.wav": Data("metadata".utf8),
+            "__MACOSX/Stems/._kick.wav": Data("metadata".utf8)
+        ], to: archive)
+
+        let service = MixAssistantFileImportService(temporaryDirectory: directory.appendingPathComponent("extract", isDirectory: true))
+        let candidates = try await service.importCandidates(from: [archive])
+
+        #expect(candidates.count == 1)
+        #expect(candidates.map { $0.url.lastPathComponent } == ["kick.wav"])
+    }
+
     @Test func unsupportedSelectionReportsClearRecoverableImportError() async throws {
         let directory = try temporaryDirectory()
         let notes = directory.appendingPathComponent("notes.txt")
@@ -262,6 +297,65 @@ struct MixAssistantServicesTests {
             centralDirectory.appendUInt16(20)
             centralDirectory.appendUInt16(20)
             centralDirectory.appendUInt16(0)
+            centralDirectory.appendUInt16(0)
+            centralDirectory.appendUInt16(0)
+            centralDirectory.appendUInt16(0)
+            centralDirectory.appendUInt32(crc)
+            centralDirectory.appendUInt32(UInt32(contents.count))
+            centralDirectory.appendUInt32(UInt32(contents.count))
+            centralDirectory.appendUInt16(UInt16(nameData.count))
+            centralDirectory.appendUInt16(0)
+            centralDirectory.appendUInt16(0)
+            centralDirectory.appendUInt16(0)
+            centralDirectory.appendUInt16(0)
+            centralDirectory.appendUInt32(0)
+            centralDirectory.appendUInt32(localOffset)
+            centralDirectory.append(nameData)
+        }
+
+        let centralDirectoryOffset = UInt32(data.count)
+        data.append(centralDirectory)
+        data.appendUInt32(0x06054b50)
+        data.appendUInt16(0)
+        data.appendUInt16(0)
+        data.appendUInt16(UInt16(entries.count))
+        data.appendUInt16(UInt16(entries.count))
+        data.appendUInt32(UInt32(centralDirectory.count))
+        data.appendUInt32(centralDirectoryOffset)
+        data.appendUInt16(0)
+        try data.write(to: url)
+    }
+
+    private func writeStoredZipWithDataDescriptor(entries: [String: Data], to url: URL) throws {
+        var data = Data()
+        var centralDirectory = Data()
+        for (name, contents) in entries.sorted(by: { $0.key < $1.key }) {
+            let nameData = Data(name.utf8)
+            let crc = crc32(contents)
+            let localOffset = UInt32(data.count)
+
+            data.appendUInt32(0x04034b50)
+            data.appendUInt16(20)
+            data.appendUInt16(0x0008)
+            data.appendUInt16(0)
+            data.appendUInt16(0)
+            data.appendUInt16(0)
+            data.appendUInt32(0)
+            data.appendUInt32(0)
+            data.appendUInt32(0)
+            data.appendUInt16(UInt16(nameData.count))
+            data.appendUInt16(0)
+            data.append(nameData)
+            data.append(contents)
+            data.appendUInt32(0x08074b50)
+            data.appendUInt32(crc)
+            data.appendUInt32(UInt32(contents.count))
+            data.appendUInt32(UInt32(contents.count))
+
+            centralDirectory.appendUInt32(0x02014b50)
+            centralDirectory.appendUInt16(20)
+            centralDirectory.appendUInt16(20)
+            centralDirectory.appendUInt16(0x0008)
             centralDirectory.appendUInt16(0)
             centralDirectory.appendUInt16(0)
             centralDirectory.appendUInt16(0)

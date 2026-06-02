@@ -25,6 +25,15 @@ struct ContentView: View {
                 )
             }
         }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    store.addSession()
+                } label: {
+                    Label("New Session", systemImage: "plus")
+                }
+            }
+        }
         .alert("Rename Session", isPresented: renameAlertBinding) {
             TextField("Name", text: $renameDraft)
             Button("Save") { commitRename() }
@@ -44,15 +53,6 @@ struct ContentView: View {
             }
         }
         .navigationTitle("Sessions")
-        .toolbar {
-            ToolbarItem {
-                Button {
-                    store.addSession()
-                } label: {
-                    Label("New Session", systemImage: "plus")
-                }
-            }
-        }
     }
 
     private var renameAlertBinding: Binding<Bool> {

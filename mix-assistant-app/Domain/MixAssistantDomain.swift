@@ -733,44 +733,46 @@ nonisolated struct GainAppliedAudioExporter {
 }
 
 nonisolated private struct ZipArchiveExtractor {
-    private struct LocalFileHeader {
+    private struct CentralDirectoryEntry {
         var fileName: String
         var compressionMethod: UInt16
         var compressedSize: Int
         var uncompressedSize: Int
-        var dataOffset: Int
+        var localHeaderOffset: Int
+    }
+
+    private struct EndOfCentralDirectory {
+        var centralDirectoryOffset: Int
+        var centralDirectorySize: Int
+        var entryCount: Int
     }
 
     func extractArchive(at archiveURL: URL, to destinationDirectory: URL) throws -> [URL] {
         let data = try Data(contentsOf: archiveURL)
         try FileManager.default.createDirectory(at: destinationDirectory, withIntermediateDirectories: true)
-        var offset = 0
         var extracted: [URL] = []
 
-        while offset + 4 <= data.count {
+        let entries = try centralDirectoryEntries(in: data)
+        for entry in entries {
             try Task.checkCancellation()
-            let signature = data.uint32(at: offset)
-            if signature == 0x02014b50 || signature == 0x06054b50 { break }
-            guard signature == 0x04034b50 else { break }
-            let header = try localFileHeader(in: data, at: offset)
-            let nextOffset = header.dataOffset + header.compressedSize
-            guard nextOffset <= data.count else { throw MixAssistantImportError.zipExtractionFailed(header.fileName) }
-            offset = nextOffset
-
-            guard !header.fileName.hasSuffix("/") else { continue }
-            guard AudioMeasurementConstants.supportedExtensions.contains(URL(fileURLWithPath: header.fileName).pathExtension.lowercased()) else { continue }
-            let outputURL = try safeOutputURL(for: header.fileName, in: destinationDirectory)
+            guard !entry.fileName.hasSuffix("/") else { continue }
+            guard !isMacOSArchiveMetadata(entry.fileName) else { continue }
+            guard AudioMeasurementConstants.supportedExtensions.contains(URL(fileURLWithPath: entry.fileName).pathExtension.lowercased()) else { continue }
+            let outputURL = try safeOutputURL(for: entry.fileName, in: destinationDirectory)
             try FileManager.default.createDirectory(at: outputURL.deletingLastPathComponent(), withIntermediateDirectories: true)
 
-            let compressed = data.subdata(in: header.dataOffset..<nextOffset)
+            let dataOffset = try localFileDataOffset(in: data, entry: entry)
+            let nextOffset = dataOffset + entry.compressedSize
+            guard nextOffset <= data.count else { throw MixAssistantImportError.zipExtractionFailed(entry.fileName) }
+            let compressed = data.subdata(in: dataOffset..<nextOffset)
             let outputData: Data
-            switch header.compressionMethod {
+            switch entry.compressionMethod {
             case 0:
                 outputData = compressed
             case 8:
-                outputData = try inflate(compressed, uncompressedSize: header.uncompressedSize, name: header.fileName)
+                outputData = try inflate(compressed, uncompressedSize: entry.uncompressedSize, name: entry.fileName)
             default:
-                throw MixAssistantImportError.unsupportedZipEntry(header.fileName)
+                throw MixAssistantImportError.unsupportedZipEntry(entry.fileName)
             }
             try outputData.write(to: outputURL, options: .atomic)
             extracted.append(outputURL)
@@ -779,32 +781,97 @@ nonisolated private struct ZipArchiveExtractor {
         return extracted.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
     }
 
-    private func localFileHeader(in data: Data, at offset: Int) throws -> LocalFileHeader {
-        guard offset + 30 <= data.count else { throw MixAssistantImportError.zipExtractionFailed("header") }
-        let generalPurpose = data.uint16(at: offset + 6)
-        guard generalPurpose & 0x0008 == 0 else {
-            throw MixAssistantImportError.zipExtractionFailed("ZIP entries with data descriptors are not supported yet.")
-        }
-        let method = data.uint16(at: offset + 8)
-        let compressedSize = Int(data.uint32(at: offset + 18))
-        let uncompressedSize = Int(data.uint32(at: offset + 22))
-        let fileNameLength = Int(data.uint16(at: offset + 26))
-        let extraLength = Int(data.uint16(at: offset + 28))
-        let fileNameStart = offset + 30
-        let fileNameEnd = fileNameStart + fileNameLength
-        guard fileNameEnd <= data.count else { throw MixAssistantImportError.zipExtractionFailed("filename") }
-        let fileNameData = data.subdata(in: fileNameStart..<fileNameEnd)
-        guard let fileName = String(data: fileNameData, encoding: .utf8) else {
-            throw MixAssistantImportError.zipExtractionFailed("filename")
+    private func centralDirectoryEntries(in data: Data) throws -> [CentralDirectoryEntry] {
+        let eocd = try endOfCentralDirectory(in: data)
+        let centralDirectoryEnd = eocd.centralDirectoryOffset + eocd.centralDirectorySize
+        guard centralDirectoryEnd <= data.count else {
+            throw MixAssistantImportError.zipExtractionFailed("central directory")
         }
 
-        return LocalFileHeader(
-            fileName: fileName,
-            compressionMethod: method,
-            compressedSize: compressedSize,
-            uncompressedSize: uncompressedSize,
-            dataOffset: fileNameEnd + extraLength
-        )
+        var offset = eocd.centralDirectoryOffset
+        var entries: [CentralDirectoryEntry] = []
+        entries.reserveCapacity(eocd.entryCount)
+
+        for _ in 0..<eocd.entryCount {
+            guard offset + 46 <= centralDirectoryEnd, data.uint32(at: offset) == 0x02014b50 else {
+                throw MixAssistantImportError.zipExtractionFailed("central directory")
+            }
+
+            let compressionMethod = data.uint16(at: offset + 10)
+            let compressedSize = Int(data.uint32(at: offset + 20))
+            let uncompressedSize = Int(data.uint32(at: offset + 24))
+            let fileNameLength = Int(data.uint16(at: offset + 28))
+            let extraLength = Int(data.uint16(at: offset + 30))
+            let commentLength = Int(data.uint16(at: offset + 32))
+            let localHeaderOffset = Int(data.uint32(at: offset + 42))
+            let fileNameStart = offset + 46
+            let fileNameEnd = fileNameStart + fileNameLength
+            let nextOffset = fileNameEnd + extraLength + commentLength
+
+            guard fileNameEnd <= centralDirectoryEnd, nextOffset <= centralDirectoryEnd else {
+                throw MixAssistantImportError.zipExtractionFailed("filename")
+            }
+            let fileNameData = data.subdata(in: fileNameStart..<fileNameEnd)
+            guard let fileName = String(data: fileNameData, encoding: .utf8) else {
+                throw MixAssistantImportError.zipExtractionFailed("filename")
+            }
+
+            entries.append(CentralDirectoryEntry(
+                fileName: fileName,
+                compressionMethod: compressionMethod,
+                compressedSize: compressedSize,
+                uncompressedSize: uncompressedSize,
+                localHeaderOffset: localHeaderOffset
+            ))
+            offset = nextOffset
+        }
+
+        return entries
+    }
+
+    private func endOfCentralDirectory(in data: Data) throws -> EndOfCentralDirectory {
+        guard data.count >= 22 else { throw MixAssistantImportError.zipExtractionFailed("end of central directory") }
+        let minimumOffset = max(0, data.count - 22 - 65_535)
+        var offset = data.count - 22
+
+        while offset >= minimumOffset {
+            if data.uint32(at: offset) == 0x06054b50 {
+                let diskNumber = data.uint16(at: offset + 4)
+                let centralDirectoryDisk = data.uint16(at: offset + 6)
+                let entryCountOnDisk = data.uint16(at: offset + 8)
+                let entryCount = data.uint16(at: offset + 10)
+                guard diskNumber == 0, centralDirectoryDisk == 0, entryCountOnDisk == entryCount else {
+                    throw MixAssistantImportError.zipExtractionFailed("split ZIP archives are not supported")
+                }
+                return EndOfCentralDirectory(
+                    centralDirectoryOffset: Int(data.uint32(at: offset + 16)),
+                    centralDirectorySize: Int(data.uint32(at: offset + 12)),
+                    entryCount: Int(entryCount)
+                )
+            }
+            if offset == 0 { break }
+            offset -= 1
+        }
+
+        throw MixAssistantImportError.zipExtractionFailed("end of central directory")
+    }
+
+    private func localFileDataOffset(in data: Data, entry: CentralDirectoryEntry) throws -> Int {
+        let offset = entry.localHeaderOffset
+        guard offset + 30 <= data.count, data.uint32(at: offset) == 0x04034b50 else {
+            throw MixAssistantImportError.zipExtractionFailed(entry.fileName)
+        }
+        let fileNameLength = Int(data.uint16(at: offset + 26))
+        let extraLength = Int(data.uint16(at: offset + 28))
+        let dataOffset = offset + 30 + fileNameLength + extraLength
+        guard dataOffset <= data.count else { throw MixAssistantImportError.zipExtractionFailed(entry.fileName) }
+        return dataOffset
+    }
+
+    private func isMacOSArchiveMetadata(_ fileName: String) -> Bool {
+        fileName.split(separator: "/").contains { part in
+            part == "__MACOSX" || part.hasPrefix("._")
+        }
     }
 
     private func safeOutputURL(for fileName: String, in destinationDirectory: URL) throws -> URL {
