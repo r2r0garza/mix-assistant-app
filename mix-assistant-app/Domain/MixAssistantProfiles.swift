@@ -1,6 +1,6 @@
 import Foundation
 
-struct WarningThresholds: Codable, Equatable, Hashable {
+nonisolated struct WarningThresholds: Codable, Equatable, Hashable {
     var rmsLufsDeltaDB: Double
     var largeBoostDB: Double
     var hotPeakDBFS: Double
@@ -10,7 +10,7 @@ struct WarningThresholds: Codable, Equatable, Hashable {
     var lowEndCollisionModifier: Double
 }
 
-struct MixProfile: Codable, Equatable, Hashable {
+nonisolated struct MixProfile: Codable, Equatable, Hashable {
     var genre: Genre
     var mixIntent: MixIntent
     var description: String
@@ -30,7 +30,7 @@ struct MixProfile: Codable, Equatable, Hashable {
     }
 }
 
-struct ProfileOffsetSet {
+nonisolated struct ProfileOffsetSet {
     var description: String = ""
     var targetOffsets: [TrackType: Double] = [:]
     var groupTargetOffsets: [GroupName: Double] = [:]
@@ -40,7 +40,7 @@ struct ProfileOffsetSet {
     var confidenceModifiers: [TrackType: Int] = [:]
 }
 
-enum MixAssistantProfiles {
+nonisolated enum MixAssistantProfiles {
     static let baseInstrumentTargets: [TrackType: TargetRange] = [
         .kick: TargetRange(lower: -34.0, upper: -28.0),
         .snare: TargetRange(lower: -30.0, upper: -24.0),
@@ -317,7 +317,7 @@ enum MixAssistantProfiles {
     }
 }
 
-private extension Dictionary where Value == TargetRange {
+nonisolated private extension Dictionary where Value == TargetRange {
     func offsetting(with offsets: [Key: Double]) -> [Key: TargetRange] {
         mapValues { range in range }.map { key, range in
             (key, range.offset(by: offsets[key] ?? 0.0))
@@ -327,7 +327,7 @@ private extension Dictionary where Value == TargetRange {
     }
 }
 
-private extension WarningThresholds {
+nonisolated private extension WarningThresholds {
     mutating func apply(overrides: [String: Double]) {
         for (key, value) in overrides {
             switch key {

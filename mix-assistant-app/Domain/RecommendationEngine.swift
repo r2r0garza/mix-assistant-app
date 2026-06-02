@@ -1,12 +1,12 @@
 import Foundation
 
-struct GroupMeasurement: Codable, Equatable, Hashable {
+nonisolated struct GroupMeasurement: Codable, Equatable, Hashable {
     var originalLevel: Double?
     var adjustedLevel: Double?
     var adjustedPeak: Double?
 }
 
-struct RecommendationEngine {
+nonisolated struct RecommendationEngine {
     var profile: MixProfile
 
     init(profile: MixProfile = MixAssistantProfiles.resolveProfile()) {
@@ -437,12 +437,12 @@ struct RecommendationEngine {
     }
 }
 
-private func finite(_ value: Double?) -> Double? {
+nonisolated private func finite(_ value: Double?) -> Double? {
     guard let value, value.isFinite else { return nil }
     return value
 }
 
-private func median(_ values: [Double]) -> Double? {
+nonisolated private func median(_ values: [Double]) -> Double? {
     guard !values.isEmpty else { return nil }
     let sorted = values.sorted()
     let middle = sorted.count / 2
@@ -452,19 +452,19 @@ private func median(_ values: [Double]) -> Double? {
     return sorted[middle]
 }
 
-private func mean(_ values: [Double]) -> Double {
+nonisolated private func mean(_ values: [Double]) -> Double {
     values.reduce(0, +) / Double(values.count)
 }
 
-private func roundTwo(_ value: Double) -> Double {
+nonisolated private func roundTwo(_ value: Double) -> Double {
     (value * 100).rounded() / 100
 }
 
-private func roundThree(_ value: Double) -> Double {
+nonisolated private func roundThree(_ value: Double) -> Double {
     (value * 1000).rounded() / 1000
 }
 
-private func roundFrequency(_ hz: Double) -> Int {
+nonisolated private func roundFrequency(_ hz: Double) -> Int {
     if hz < 200 {
         return Int((hz / 5).rounded() * 5)
     }
@@ -474,13 +474,13 @@ private func roundFrequency(_ hz: Double) -> Int {
     return Int((hz / 100).rounded() * 100)
 }
 
-private struct SuggestionKey: Hashable {
+nonisolated private struct SuggestionKey: Hashable {
     var typeA: TrackType
     var typeB: TrackType
     var band: SpectralBand
 }
 
-private extension RecommendationEngine {
+nonisolated private extension RecommendationEngine {
     static let confidenceLevels: [ConfidenceLevel] = [.low, .medium, .high]
 
     static let trackRules: [(TrackType, [String])] = [

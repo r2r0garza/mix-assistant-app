@@ -760,37 +760,16 @@ struct SessionDetailView: View {
     }
 
     private func runAnalysis() {
-        guard !mixSession.importedCandidates.isEmpty else { return }
-        startAnalysis { options, progress in
-            try await analysisCoordinator.analyze(candidates: mixSession.importedCandidates, options: options, progress: progress)
-        }
-    }
-
-    private func reanalyzeIfPossible() {
-        guard let analysisSession = mixSession.analysisSession else { return }
-        startAnalysis { options, progress in
-            try await analysisCoordinator.reanalyze(session: analysisSession, options: options, progress: progress)
-        }
-    }
-
-    private func startAnalysis(_ operation: @escaping (AnalysisOptions, (@Sendable (AnalysisProgress) async -> Void)?) async throws -> AnalysisSession) {
-        mixSession.analysisTask?.cancel()
-        mixSession.exportedAudioFiles = []
-        mixSession.statusMessage = "Analyzing..."
-        mixSession.progress = AnalysisProgress(phase: .analyzing, completedUnitCount: 0, totalUnitCount: mixSession.importedCandidates.count, currentFileName: nil)
-
-        let options = AnalysisOptions(
-            genre: mixSession.selectedGenre,
-            mixIntent: mixSession.selectedMixIntent,
-            usesActiveRegionLUFS: mixSession.usesActiveRegionLUFS,
-            typeOverrides: mixSession.typeOverrides,
-            groupOverrides: mixSession.groupOverrides
-        )
-
+        let candidates = mixSession.importedCandidates
+        guard !candidates.isEmpty else { return }
+        let coordinator = analysisCoordinator
+        let options = currentAnalysisOptions()
         let target = mixSession
-        mixSession.analysisTask = Task {
+        prepareAnalysis(totalUnitCount: candidates.count)
+
+        mixSession.analysisTask = Task.detached(priority: .userInitiated) {
             do {
-                let newSession = try await operation(options) { progress in
+                let newSession = try await coordinator.analyze(candidates: candidates, options: options) { progress in
                     await MainActor.run {
                         target.progress = progress
                     }
@@ -816,6 +795,60 @@ struct SessionDetailView: View {
                 }
             }
         }
+    }
+
+    private func reanalyzeIfPossible() {
+        guard let analysisSession = mixSession.analysisSession else { return }
+        let coordinator = analysisCoordinator
+        let options = currentAnalysisOptions()
+        let target = mixSession
+        prepareAnalysis(totalUnitCount: analysisSession.sources.count)
+
+        mixSession.analysisTask = Task.detached(priority: .userInitiated) {
+            do {
+                let newSession = try await coordinator.reanalyze(session: analysisSession, options: options) { progress in
+                    await MainActor.run {
+                        target.progress = progress
+                    }
+                }
+                await MainActor.run {
+                    target.analysisSession = newSession
+                    target.lastAnalysisDate = Date()
+                    target.progress = nil
+                    target.statusMessage = "Analysis complete."
+                    target.analysisTask = nil
+                }
+            } catch is CancellationError {
+                await MainActor.run {
+                    target.progress = nil
+                    target.statusMessage = "Analysis cancelled."
+                    target.analysisTask = nil
+                }
+            } catch {
+                await MainActor.run {
+                    target.progress = nil
+                    target.statusMessage = "Analysis failed: \(error.localizedDescription)"
+                    target.analysisTask = nil
+                }
+            }
+        }
+    }
+
+    private func currentAnalysisOptions() -> AnalysisOptions {
+        AnalysisOptions(
+            genre: mixSession.selectedGenre,
+            mixIntent: mixSession.selectedMixIntent,
+            usesActiveRegionLUFS: mixSession.usesActiveRegionLUFS,
+            typeOverrides: mixSession.typeOverrides,
+            groupOverrides: mixSession.groupOverrides
+        )
+    }
+
+    private func prepareAnalysis(totalUnitCount: Int) {
+        mixSession.analysisTask?.cancel()
+        mixSession.exportedAudioFiles = []
+        mixSession.statusMessage = "Analyzing..."
+        mixSession.progress = AnalysisProgress(phase: .analyzing, completedUnitCount: 0, totalUnitCount: totalUnitCount, currentFileName: nil)
     }
 
     private func cancelAnalysis() {

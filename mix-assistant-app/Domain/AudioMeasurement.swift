@@ -1,8 +1,8 @@
 import Accelerate
-import AVFoundation
+@preconcurrency import AVFoundation
 import Foundation
 
-struct AnalysisAudioBuffer: Equatable {
+nonisolated struct AnalysisAudioBuffer: Equatable {
     static let targetSampleRate = 44_100.0
 
     var samples: [Float]
@@ -14,12 +14,12 @@ struct AnalysisAudioBuffer: Equatable {
     }
 }
 
-struct LoadedAudioFile: Equatable {
+nonisolated struct LoadedAudioFile: Equatable {
     var analysisBuffer: AnalysisAudioBuffer
     var source: SourceMetadata
 }
 
-enum AudioLoadingError: Error, Equatable, LocalizedError {
+nonisolated enum AudioLoadingError: Error, Equatable, LocalizedError {
     case unsupportedFormat(String)
     case unreadableFile(String)
     case conversionFailed(String)
@@ -40,7 +40,7 @@ enum AudioLoadingError: Error, Equatable, LocalizedError {
     }
 }
 
-enum AudioMeasurementConstants {
+nonisolated enum AudioMeasurementConstants {
     static let targetSampleRate = 44_100.0
     static let fftSize = 2_048
     static let spectrumHopSize = 512
@@ -56,18 +56,18 @@ enum AudioMeasurementConstants {
     static let supportedExtensions = guaranteedExtensions.union(bestEffortExtensions)
 }
 
-struct AudioFileLoader {
+nonisolated struct AudioFileLoader {
     nonisolated init() {}
 
-    func load(url: URL) async throws -> LoadedAudioFile {
+    nonisolated func load(url: URL) async throws -> LoadedAudioFile {
         try loadSynchronously(url: url)
     }
 }
 
-struct AudioMeasurementEngine {
+nonisolated struct AudioMeasurementEngine {
     nonisolated init() {}
 
-    func measure(_ buffer: AnalysisAudioBuffer, usesActiveRegion: Bool = false) -> TrackMetrics {
+    nonisolated func measure(_ buffer: AnalysisAudioBuffer, usesActiveRegion: Bool = false) -> TrackMetrics {
         let peak = Self.peakDBFS(buffer.samples)
         let truePeak = Self.truePeakDBFS(buffer.samples, sampleRate: buffer.sampleRate)
         let transientPeak = Self.transientPeakDBFS(buffer.samples, sampleRate: buffer.sampleRate)
@@ -349,7 +349,7 @@ struct AudioMeasurementEngine {
     }
 }
 
-private func loadSynchronously(url: URL) throws -> LoadedAudioFile {
+nonisolated private func loadSynchronously(url: URL) throws -> LoadedAudioFile {
     let fileExtension = url.pathExtension.lowercased()
     guard AudioMeasurementConstants.supportedExtensions.contains(fileExtension) else {
         throw AudioLoadingError.unsupportedFormat(fileExtension)
@@ -393,7 +393,7 @@ private func loadSynchronously(url: URL) throws -> LoadedAudioFile {
     )
 }
 
-private func downmixedMonoSamples(from buffer: AVAudioPCMBuffer) -> [Float] {
+nonisolated private func downmixedMonoSamples(from buffer: AVAudioPCMBuffer) -> [Float] {
     let frameCount = Int(buffer.frameLength)
     guard frameCount > 0 else { return [] }
     guard let channelData = buffer.floatChannelData else { return [] }
@@ -409,7 +409,7 @@ private func downmixedMonoSamples(from buffer: AVAudioPCMBuffer) -> [Float] {
     return mono
 }
 
-private func resampleIfNeeded(
+nonisolated private func resampleIfNeeded(
     _ samples: [Float],
     sourceSampleRate: Double,
     targetSampleRate: Double = AudioMeasurementConstants.targetSampleRate
@@ -458,7 +458,7 @@ private func resampleIfNeeded(
     return Array(UnsafeBufferPointer(start: outputData[0], count: frameLength))
 }
 
-private struct Biquad {
+nonisolated private struct Biquad {
     let b0: Double
     let b1: Double
     let b2: Double

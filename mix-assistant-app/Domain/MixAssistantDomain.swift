@@ -3,7 +3,7 @@ import AVFoundation
 import Compression
 import Foundation
 
-enum TrackType: String, CaseIterable, Codable, Hashable, Identifiable {
+nonisolated enum TrackType: String, CaseIterable, Codable, Hashable, Identifiable {
     case kick
     case snare
     case tom
@@ -24,7 +24,7 @@ enum TrackType: String, CaseIterable, Codable, Hashable, Identifiable {
     var id: String { rawValue }
 }
 
-enum TrackRole: String, CaseIterable, Codable, Hashable {
+nonisolated enum TrackRole: String, CaseIterable, Codable, Hashable {
     case anchor
     case support
     case ambience
@@ -35,7 +35,7 @@ enum TrackRole: String, CaseIterable, Codable, Hashable {
     case unknown
 }
 
-enum GroupName: String, CaseIterable, Codable, Hashable, Identifiable {
+nonisolated enum GroupName: String, CaseIterable, Codable, Hashable, Identifiable {
     case drums = "Drums"
     case bass = "Bass"
     case guitars = "Guitars"
@@ -47,7 +47,7 @@ enum GroupName: String, CaseIterable, Codable, Hashable, Identifiable {
     var id: String { rawValue }
 }
 
-enum Genre: String, CaseIterable, Codable, Hashable, Identifiable {
+nonisolated enum Genre: String, CaseIterable, Codable, Hashable, Identifiable {
     case neutral
     case rock
     case punk
@@ -59,7 +59,7 @@ enum Genre: String, CaseIterable, Codable, Hashable, Identifiable {
     var id: String { rawValue }
 }
 
-enum MixIntent: String, CaseIterable, Codable, Hashable, Identifiable {
+nonisolated enum MixIntent: String, CaseIterable, Codable, Hashable, Identifiable {
     case neutral
     case vocalForward = "vocal_forward"
     case aggressive
@@ -68,7 +68,7 @@ enum MixIntent: String, CaseIterable, Codable, Hashable, Identifiable {
     var id: String { rawValue }
 }
 
-enum SpectralBand: String, CaseIterable, Codable, Hashable, Identifiable {
+nonisolated enum SpectralBand: String, CaseIterable, Codable, Hashable, Identifiable {
     case sub
     case low
     case lowMid = "low_mid"
@@ -80,20 +80,20 @@ enum SpectralBand: String, CaseIterable, Codable, Hashable, Identifiable {
     var id: String { rawValue }
 }
 
-enum ConfidenceLevel: String, CaseIterable, Codable, Hashable {
+nonisolated enum ConfidenceLevel: String, CaseIterable, Codable, Hashable {
     case low = "LOW"
     case medium = "MEDIUM"
     case high = "HIGH"
 }
 
-enum CollisionSeverity: String, CaseIterable, Codable, Hashable {
+nonisolated enum CollisionSeverity: String, CaseIterable, Codable, Hashable {
     case none = "NONE"
     case low = "LOW"
     case medium = "MEDIUM"
     case high = "HIGH"
 }
 
-struct TargetRange: Codable, Equatable, Hashable {
+nonisolated struct TargetRange: Codable, Equatable, Hashable {
     let lower: Double
     let upper: Double
 
@@ -104,12 +104,12 @@ struct TargetRange: Codable, Equatable, Hashable {
     }
 }
 
-struct FrequencyRange: Codable, Equatable, Hashable {
+nonisolated struct FrequencyRange: Codable, Equatable, Hashable {
     let lowerHz: Double
     let upperHz: Double
 }
 
-struct SourceMetadata: Codable, Equatable, Hashable {
+nonisolated struct SourceMetadata: Codable, Equatable, Hashable {
     var fileName: String
     var fileExtension: String?
     var sampleRate: Double?
@@ -121,14 +121,14 @@ struct SourceMetadata: Codable, Equatable, Hashable {
     var originalURL: URL?
 }
 
-struct ActiveRegionInfo: Codable, Equatable, Hashable {
+nonisolated struct ActiveRegionInfo: Codable, Equatable, Hashable {
     var startSeconds: Double?
     var endSeconds: Double?
     var frameCount: Int
     var isReliable: Bool
 }
 
-struct TrackMetrics: Codable, Equatable {
+nonisolated struct TrackMetrics: Codable, Equatable {
     var rmsDBFS: Double?
     var fullRMSDBFS: Double?
     var activeRMSDBFS: Double?
@@ -142,7 +142,7 @@ struct TrackMetrics: Codable, Equatable {
     var spectrum: [Double]
 }
 
-struct GainRecommendation: Codable, Equatable, Hashable {
+nonisolated struct GainRecommendation: Codable, Equatable, Hashable {
     var baseTargetRange: TargetRange
     var genreAdjustedTargetRange: TargetRange
     var finalTargetRange: TargetRange
@@ -153,7 +153,7 @@ struct GainRecommendation: Codable, Equatable, Hashable {
     var confidence: ConfidenceLevel
 }
 
-struct AnalyzedTrack: Codable, Equatable {
+nonisolated struct AnalyzedTrack: Codable, Equatable {
     var name: String
     var trackType: TrackType
     var role: TrackRole
@@ -162,7 +162,7 @@ struct AnalyzedTrack: Codable, Equatable {
     var recommendation: GainRecommendation
 }
 
-struct GroupResult: Codable, Equatable, Hashable {
+nonisolated struct GroupResult: Codable, Equatable, Hashable {
     var name: GroupName
     var memberTypes: [TrackType]
     var trackNames: [String]
@@ -179,7 +179,7 @@ struct GroupResult: Codable, Equatable, Hashable {
     var warnings: [String]
 }
 
-struct CollisionResult: Codable, Equatable, Hashable {
+nonisolated struct CollisionResult: Codable, Equatable, Hashable {
     var typeA: TrackType
     var typeB: TrackType
     var severity: CollisionSeverity
@@ -190,13 +190,13 @@ struct CollisionResult: Codable, Equatable, Hashable {
     var suggestion: String?
 }
 
-struct FileAnalysisError: Codable, Equatable, Hashable, Identifiable {
+nonisolated struct FileAnalysisError: Codable, Equatable, Hashable, Identifiable {
     var id: String { fileName }
     var fileName: String
     var message: String
 }
 
-struct AnalysisResult: Codable, Equatable {
+nonisolated struct AnalysisResult: Codable, Equatable {
     var genre: Genre
     var mixIntent: MixIntent
     var usesActiveRegionLUFS: Bool
@@ -207,12 +207,12 @@ struct AnalysisResult: Codable, Equatable {
     var warnings: [String]
 }
 
-struct ImportCandidate: Equatable, Hashable {
+nonisolated struct ImportCandidate: Equatable, Hashable {
     var url: URL
     var sourceArchiveURL: URL?
 }
 
-enum MixAssistantImportError: Error, Equatable, LocalizedError {
+nonisolated enum MixAssistantImportError: Error, Equatable, LocalizedError {
     case noImportableFiles
     case unsupportedZipEntry(String)
     case unsafeZipEntry(String)
@@ -232,7 +232,7 @@ enum MixAssistantImportError: Error, Equatable, LocalizedError {
     }
 }
 
-enum AnalysisProgressPhase: String, Codable, Equatable, Hashable {
+nonisolated enum AnalysisProgressPhase: String, Codable, Equatable, Hashable {
     case importing
     case decoding
     case measuring
@@ -241,7 +241,7 @@ enum AnalysisProgressPhase: String, Codable, Equatable, Hashable {
     case finished
 }
 
-struct AnalysisProgress: Codable, Equatable, Hashable {
+nonisolated struct AnalysisProgress: Codable, Equatable, Hashable {
     var phase: AnalysisProgressPhase
     var completedUnitCount: Int
     var totalUnitCount: Int
@@ -253,7 +253,7 @@ struct AnalysisProgress: Codable, Equatable, Hashable {
     }
 }
 
-struct AnalysisOptions: Codable, Equatable, Hashable {
+nonisolated struct AnalysisOptions: Codable, Equatable, Hashable {
     var genre: Genre
     var mixIntent: MixIntent
     var usesActiveRegionLUFS: Bool
@@ -275,26 +275,26 @@ struct AnalysisOptions: Codable, Equatable, Hashable {
     }
 }
 
-struct ImportedTrackSource: Equatable {
+nonisolated struct ImportedTrackSource: Equatable {
     var url: URL
     var sourceArchiveURL: URL?
     var loadedFile: LoadedAudioFile
     var metricsByMode: [Bool: TrackMetrics]
 }
 
-struct AnalysisSession: Equatable {
+nonisolated struct AnalysisSession: Equatable {
     var sources: [ImportedTrackSource]
     var options: AnalysisOptions
     var result: AnalysisResult
 }
 
-struct ExportedAudioFile: Equatable, Hashable {
+nonisolated struct ExportedAudioFile: Equatable, Hashable {
     var sourceFileName: String
     var gainDB: Double
     var url: URL
 }
 
-struct MixAssistantFileImportService {
+nonisolated struct MixAssistantFileImportService {
     var temporaryDirectory: URL = FileManager.default.temporaryDirectory
 
     func importCandidates(from urls: [URL]) async throws -> [ImportCandidate] {
@@ -361,7 +361,7 @@ struct MixAssistantFileImportService {
     }
 }
 
-struct MixAssistantAnalysisCoordinator {
+nonisolated struct MixAssistantAnalysisCoordinator {
     var loader: AudioFileLoader
     var measurementEngine: AudioMeasurementEngine
 
@@ -370,7 +370,7 @@ struct MixAssistantAnalysisCoordinator {
         self.measurementEngine = measurementEngine
     }
 
-    func analyze(
+    nonisolated func analyze(
         candidates: [ImportCandidate],
         options: AnalysisOptions = AnalysisOptions(),
         progress: (@Sendable (AnalysisProgress) async -> Void)? = nil
@@ -378,6 +378,10 @@ struct MixAssistantAnalysisCoordinator {
         guard !candidates.isEmpty else { throw MixAssistantImportError.noImportableFiles }
         var sources: [ImportedTrackSource] = []
         var fileErrors: [FileAnalysisError] = []
+
+        let loader = self.loader
+        let engine = self.measurementEngine
+        let usesActive = options.usesActiveRegionLUFS
 
         await progress?(AnalysisProgress(phase: .importing, completedUnitCount: 0, totalUnitCount: candidates.count, currentFileName: nil))
         for (index, candidate) in candidates.enumerated() {
@@ -390,22 +394,30 @@ struct MixAssistantAnalysisCoordinator {
             ))
 
             do {
-                var loaded = try await loader.load(url: candidate.url)
+                let url = candidate.url
+                let archive = candidate.sourceArchiveURL
+
+                var loaded = try await Task.detached {
+                    try await loader.load(url: url)
+                }.value
                 if loaded.source.originalURL == nil {
-                    loaded.source.originalURL = candidate.url
+                    loaded.source.originalURL = url
                 }
                 await progress?(AnalysisProgress(
                     phase: .measuring,
                     completedUnitCount: index,
                     totalUnitCount: candidates.count,
-                    currentFileName: candidate.url.lastPathComponent
+                    currentFileName: url.lastPathComponent
                 ))
-                let metrics = measurementEngine.measure(loaded.analysisBuffer, usesActiveRegion: options.usesActiveRegionLUFS)
+                let buffer = loaded.analysisBuffer
+                let metrics = await Task.detached {
+                    engine.measure(buffer, usesActiveRegion: usesActive)
+                }.value
                 sources.append(ImportedTrackSource(
-                    url: candidate.url,
-                    sourceArchiveURL: candidate.sourceArchiveURL,
+                    url: url,
+                    sourceArchiveURL: archive,
                     loadedFile: loaded,
-                    metricsByMode: [options.usesActiveRegionLUFS: metrics]
+                    metricsByMode: [usesActive: metrics]
                 ))
             } catch {
                 fileErrors.append(FileAnalysisError(fileName: candidate.url.lastPathComponent, message: error.localizedDescription))
@@ -413,40 +425,56 @@ struct MixAssistantAnalysisCoordinator {
         }
 
         await progress?(AnalysisProgress(phase: .analyzing, completedUnitCount: candidates.count, totalUnitCount: candidates.count, currentFileName: nil))
-        let result = result(from: sources, options: options, fileErrors: fileErrors)
+        let postSources = sources
+        let postErrors = fileErrors
+        let postOptions = options
+        let postSelf = self
+        let result = await Task.detached {
+            postSelf.result(from: postSources, options: postOptions, fileErrors: postErrors)
+        }.value
         await progress?(AnalysisProgress(phase: .finished, completedUnitCount: candidates.count, totalUnitCount: candidates.count, currentFileName: nil))
         return AnalysisSession(sources: sources, options: options, result: result)
     }
 
-    func reanalyze(
+    nonisolated func reanalyze(
         session: AnalysisSession,
         options: AnalysisOptions,
         progress: (@Sendable (AnalysisProgress) async -> Void)? = nil
     ) async throws -> AnalysisSession {
         var sources = session.sources
+        let engine = self.measurementEngine
+        let usesActive = options.usesActiveRegionLUFS
+
         for index in sources.indices {
             try Task.checkCancellation()
-            if sources[index].metricsByMode[options.usesActiveRegionLUFS] == nil {
+            if sources[index].metricsByMode[usesActive] == nil {
                 await progress?(AnalysisProgress(
                     phase: .measuring,
                     completedUnitCount: index,
                     totalUnitCount: sources.count,
                     currentFileName: sources[index].loadedFile.source.fileName
                 ))
-                sources[index].metricsByMode[options.usesActiveRegionLUFS] = measurementEngine.measure(
-                    sources[index].loadedFile.analysisBuffer,
-                    usesActiveRegion: options.usesActiveRegionLUFS
-                )
+                let buffer = sources[index].loadedFile.analysisBuffer
+                let metrics = await Task.detached {
+                    engine.measure(buffer, usesActiveRegion: usesActive)
+                }.value
+                sources[index].metricsByMode[usesActive] = metrics
             }
         }
 
         await progress?(AnalysisProgress(phase: .analyzing, completedUnitCount: sources.count, totalUnitCount: sources.count, currentFileName: nil))
-        let result = result(from: sources, options: options, fileErrors: session.result.fileErrors)
+        let postSources = sources
+        let postErrors = session.result.fileErrors
+        let postOptions = options
+        let postSelf = self
+        let result = await Task.detached {
+            postSelf.result(from: postSources, options: postOptions, fileErrors: postErrors)
+        }.value
         await progress?(AnalysisProgress(phase: .finished, completedUnitCount: sources.count, totalUnitCount: sources.count, currentFileName: nil))
         return AnalysisSession(sources: sources, options: options, result: result)
     }
 
-    private func result(from sources: [ImportedTrackSource], options: AnalysisOptions, fileErrors: [FileAnalysisError]) -> AnalysisResult {
+    private nonisolated func result(from sources: [ImportedTrackSource], options: AnalysisOptions, fileErrors: [FileAnalysisError]) -> AnalysisResult {
         let profile = MixAssistantProfiles.resolveProfile(genre: options.genre, mixIntent: options.mixIntent)
         let engine = RecommendationEngine(profile: profile)
         var tracks = sources.map { source in
@@ -475,7 +503,7 @@ struct MixAssistantAnalysisCoordinator {
         )
     }
 
-    private func estimateGroupMeasurements(
+    private nonisolated func estimateGroupMeasurements(
         sources: [ImportedTrackSource],
         tracks: [AnalyzedTrack],
         groupOverrides: [String: GroupName]
@@ -521,7 +549,7 @@ struct MixAssistantAnalysisCoordinator {
         }
     }
 
-    private func scaledWaveform(_ samples: [Float], gainDB: Double) -> [Float] {
+    private nonisolated func scaledWaveform(_ samples: [Float], gainDB: Double) -> [Float] {
         guard !samples.isEmpty else { return [] }
         if abs(gainDB) < 1e-9 { return samples }
         var gain = Float(pow(10.0, gainDB / 20.0))
@@ -534,7 +562,7 @@ struct MixAssistantAnalysisCoordinator {
         return output
     }
 
-    private func sumWaveforms(_ waveforms: [[Float]]) -> [Float] {
+    private nonisolated func sumWaveforms(_ waveforms: [[Float]]) -> [Float] {
         let maxLength = waveforms.map(\.count).max() ?? 0
         guard maxLength > 0 else { return [] }
         var bus = [Float](repeating: 0, count: maxLength)
@@ -549,7 +577,7 @@ struct MixAssistantAnalysisCoordinator {
         return bus
     }
 
-    private func resultWarnings(tracks: [AnalyzedTrack], fileErrors: [FileAnalysisError]) -> [String] {
+    private nonisolated func resultWarnings(tracks: [AnalyzedTrack], fileErrors: [FileAnalysisError]) -> [String] {
         var warnings = tracks.flatMap { track in track.recommendation.warnings.map { "\(track.name): \($0)" } }
         if !fileErrors.isEmpty {
             warnings.append("Some files could not be analyzed.")
@@ -558,7 +586,7 @@ struct MixAssistantAnalysisCoordinator {
     }
 }
 
-struct MixAssistantReportExporter {
+nonisolated struct MixAssistantReportExporter {
     func csvReport(for result: AnalysisResult) -> String {
         var rows = [[
             "Name", "Type", "Role", "Group", "LUFS", "Full LUFS", "Active LUFS", "RMS dBFS", "Peak dBFS",
@@ -639,7 +667,7 @@ struct MixAssistantReportExporter {
     }
 }
 
-struct GainAppliedAudioExporter {
+nonisolated struct GainAppliedAudioExporter {
     func outputFileName(for sourceFileName: String, gainDB: Double) -> String {
         let url = URL(fileURLWithPath: sourceFileName)
         let baseName = url.deletingPathExtension().lastPathComponent
@@ -704,7 +732,7 @@ struct GainAppliedAudioExporter {
     }
 }
 
-private struct ZipArchiveExtractor {
+nonisolated private struct ZipArchiveExtractor {
     private struct LocalFileHeader {
         var fileName: String
         var compressionMethod: UInt16
@@ -811,7 +839,7 @@ private struct ZipArchiveExtractor {
     }
 }
 
-private extension Data {
+nonisolated private extension Data {
     func uint16(at offset: Int) -> UInt16 {
         UInt16(self[offset]) | (UInt16(self[offset + 1]) << 8)
     }
@@ -824,7 +852,7 @@ private extension Data {
     }
 }
 
-private func finiteServiceValue(_ value: Double?) -> Double? {
+nonisolated private func finiteServiceValue(_ value: Double?) -> Double? {
     guard let value, value.isFinite else { return nil }
     return value
 }
