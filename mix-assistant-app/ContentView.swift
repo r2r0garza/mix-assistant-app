@@ -389,7 +389,7 @@ struct SessionDetailView: View {
 
     private func trackPanel(_ result: AnalysisResult) -> some View {
         panel("Track Gains") {
-            VStack(spacing: 10) {
+            LazyVStack(spacing: 10) {
                 ForEach(result.tracks, id: \.name) { track in
                     trackRow(track)
                 }
@@ -485,7 +485,7 @@ struct SessionDetailView: View {
                 Text("No group recommendations were generated.")
                     .foregroundStyle(.secondary)
             } else {
-                VStack(spacing: 10) {
+                LazyVStack(spacing: 10) {
                     ForEach(result.groups, id: \.name) { group in
                         groupRow(group)
                     }
@@ -530,7 +530,7 @@ struct SessionDetailView: View {
                 Text("No collision guidance was generated.")
                     .foregroundStyle(.secondary)
             } else {
-                VStack(spacing: 10) {
+                LazyVStack(spacing: 10) {
                     ForEach(Array(result.collisions.enumerated()), id: \.offset) { _, collision in
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
