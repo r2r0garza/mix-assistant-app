@@ -47,9 +47,23 @@
 - Add UI tests for import, analyze, override, reanalyze, and export flows.
 - Remove or ignore generated reference artifacts before committing if they are not intentionally preserved.
 
+## Phase 12: Persistent Library Storage
+
+- Create a durable local library store rooted at `~/.mix-assistant` on macOS.
+- Use versioned JSON files for folder metadata, session metadata, and saved analysis snapshots.
+- Read the store at startup and populate the sidebar before any new import is required.
+- Persist folder/session creation, rename, move, archive, and deletion operations.
+- Persist analysis and reanalysis snapshots, updating the owning session's latest analysis pointer.
+- Use stable ids rather than folder/session names as primary keys.
+- Use atomic writes and corruption recovery so a failed save does not destroy the user's library.
+- Keep decoded PCM buffers out of the library store unless a later cache phase explicitly adds them.
+- Keep iOS/iPadOS storage resolution separate because app uninstall removes the app container unless iCloud, external document storage, or another explicit persistence mechanism is added.
+
 ## Open Technical Questions
 
 - Which LUFS implementation should the native app use: a first-party Swift port of BS.1770 gating, a small C/C++ library bridged into Swift, or a carefully tested custom implementation?
 - Should MP3 support be guaranteed on all platforms, or treated as best-effort like the Python reference?
 - Should iOS/iPadOS support ZIP export only, individual adjusted files through ShareLink, or both?
 - Should analysis cache decoded PCM buffers, original file bookmarks, or both?
+- When deleting a folder, should child sessions be deleted, archived, or moved into an unfiled section?
+- Should iOS/iPadOS persistent library data use iCloud Drive, user-selected external documents, or app-container storage only?

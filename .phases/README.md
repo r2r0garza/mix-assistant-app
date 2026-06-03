@@ -18,6 +18,11 @@ Each phase has:
 5. [Phase 05 - SwiftUI Product UI](phase-05-swiftui-product-ui.md)
 6. [Phase 06 - Parity And Hardening](phase-06-parity-and-hardening.md)
 7. [Phase 07 - Cleanup And Commit Readiness](phase-07-cleanup-and-commit-readiness.md)
+8. [Phase 08 - Expanded Recommendation Output Model](phase-08-expanded-recommendation-output-model.md)
+9. [Phase 09 - Expanded Instrument Classification](phase-09-expanded-instrument-classification.md)
+10. [Phase 10 - Expanded Relationship And Target Rules](phase-10-expanded-relationship-and-target-rules.md)
+11. [Phase 11 - Expanded Warnings And Parity](phase-11-expanded-warnings-and-parity.md)
+12. [Phase 12 - Persistent Library Storage](phase-12-persistent-library-storage.md)
 
 ## Working Rule
 

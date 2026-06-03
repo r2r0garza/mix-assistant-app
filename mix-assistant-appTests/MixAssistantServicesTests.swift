@@ -232,6 +232,85 @@ struct MixAssistantServicesTests {
         }
     }
 
+    @Test @MainActor func sessionStorePersistsMetadataAndResultsWithoutImportedURLs() throws {
+        let directory = try temporaryDirectory()
+        let persistenceURL = directory.appendingPathComponent("sessions.json")
+        let audioURL = directory.appendingPathComponent("kick.wav")
+        let store = MixSessionStore(persistenceURL: persistenceURL)
+        let session = try #require(store.selectedSession)
+        var track = sampleTrack(name: "kick.wav", type: .kick, lufs: -31, gain: 1.0)
+        track.source.originalURL = audioURL
+
+        session.name = "Saved Mix"
+        session.selectedGenre = .rock
+        session.selectedMixIntent = .aggressive
+        session.usesActiveRegionLUFS = false
+        session.importedCandidates = [ImportCandidate(url: audioURL, sourceArchiveURL: nil)]
+        session.securityScopedResourceURLs = [audioURL]
+        session.lastAnalysisDate = Date(timeIntervalSince1970: 123)
+        session.persistedResult = AnalysisResult(
+            genre: .rock,
+            mixIntent: .aggressive,
+            usesActiveRegionLUFS: false,
+            tracks: [track],
+            groups: [],
+            collisions: [],
+            fileErrors: [],
+            warnings: ["Saved warning"]
+        )
+        store.save()
+
+        let savedJSON = try String(contentsOf: persistenceURL, encoding: .utf8)
+        #expect(!savedJSON.contains(audioURL.path))
+
+        let reloaded = MixSessionStore(persistenceURL: persistenceURL)
+        let restored = try #require(reloaded.selectedSession)
+        #expect(restored.name == "Saved Mix")
+        #expect(restored.selectedGenre == .rock)
+        #expect(restored.selectedMixIntent == .aggressive)
+        #expect(restored.usesActiveRegionLUFS == false)
+        #expect(restored.importedCandidates.isEmpty)
+        #expect(restored.securityScopedResourceURLs.isEmpty)
+        #expect(restored.analysisSession == nil)
+        #expect(restored.persistedResult?.tracks.first?.name == "kick.wav")
+        #expect(restored.persistedResult?.tracks.first?.source.originalURL == nil)
+        #expect(restored.lastAnalysisDate == Date(timeIntervalSince1970: 123))
+    }
+
+    @Test @MainActor func sessionStorePersistsFoldersAndMovesSessions() throws {
+        let directory = try temporaryDirectory()
+        let persistenceURL = directory.appendingPathComponent("sessions.json")
+        let store = MixSessionStore(persistenceURL: persistenceURL)
+        let session = try #require(store.selectedSession)
+
+        store.addFolder()
+        let folder = try #require(store.folders.first)
+        store.rename(folder, to: "Folder 1")
+        store.addFolder()
+        let secondFolder = try #require(store.folders.last)
+        store.rename(secondFolder, to: "Folder 0")
+        store.reorderFolders(matching: [secondFolder.id, folder.id])
+        store.move(session, to: folder.id)
+        store.rename(session, to: "Session 1")
+        store.addSession(folderID: folder.id)
+        let secondSession = try #require(store.selectedSession)
+        store.rename(secondSession, to: "Session 0")
+        store.reorderSessions(in: folder.id, matching: [secondSession.id, session.id])
+        store.save()
+
+        let reloaded = MixSessionStore(persistenceURL: persistenceURL)
+        #expect(reloaded.folders.map(\.name) == ["Folder 0", "Folder 1"])
+        let restoredFolder = try #require(reloaded.folders.last)
+        let restoredSessionIDs = reloaded.sessions(in: restoredFolder.id).map(\.id)
+        #expect(restoredFolder.name == "Folder 1")
+        #expect(restoredSessionIDs == [secondSession.id, session.id])
+        #expect(reloaded.sessions(in: restoredFolder.id).map(\.name) == ["Session 0", "Session 1"])
+
+        reloaded.delete(restoredFolder)
+        #expect(reloaded.folders.map(\.name) == ["Folder 0"])
+        #expect(!reloaded.sessions.contains { restoredSessionIDs.contains($0.id) })
+    }
+
     private func sampleTrack(name: String, type: TrackType, lufs: Double, gain: Double) -> AnalyzedTrack {
         AnalyzedTrack(
             name: name,

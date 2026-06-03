@@ -60,3 +60,14 @@ Status: Not started
 - Remove generated artifacts only after explicit approval.
 - Verify full Xcode build.
 - Run native tests.
+
+## Milestone 8: Persistent Library Storage
+
+Status: Not started
+
+- Create the macOS `~/.mix-assistant` store and platform-specific storage resolver.
+- Add versioned JSON models for folders, sessions, and analysis snapshots.
+- Load folders and sessions at startup to populate the sidebar.
+- Persist folder/session create, rename, move, archive, and delete operations.
+- Persist analysis snapshots after analysis and reanalysis.
+- Add atomic-write, migration, and corrupt-file recovery tests using temporary storage roots.

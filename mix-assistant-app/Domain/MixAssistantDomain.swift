@@ -119,6 +119,64 @@ nonisolated struct SourceMetadata: Codable, Equatable, Hashable {
     var fileType: String?
     var formatDetails: String?
     var originalURL: URL?
+
+    enum CodingKeys: String, CodingKey {
+        case fileName
+        case fileExtension
+        case sampleRate
+        case channelCount
+        case frameCount
+        case durationSeconds
+        case fileType
+        case formatDetails
+    }
+
+    init(
+        fileName: String,
+        fileExtension: String? = nil,
+        sampleRate: Double? = nil,
+        channelCount: Int? = nil,
+        frameCount: Int? = nil,
+        durationSeconds: Double? = nil,
+        fileType: String? = nil,
+        formatDetails: String? = nil,
+        originalURL: URL? = nil
+    ) {
+        self.fileName = fileName
+        self.fileExtension = fileExtension
+        self.sampleRate = sampleRate
+        self.channelCount = channelCount
+        self.frameCount = frameCount
+        self.durationSeconds = durationSeconds
+        self.fileType = fileType
+        self.formatDetails = formatDetails
+        self.originalURL = originalURL
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        fileName = try container.decodeIfPresent(String.self, forKey: .fileName) ?? "Unknown"
+        fileExtension = try container.decodeIfPresent(String.self, forKey: .fileExtension)
+        sampleRate = try container.decodeIfPresent(Double.self, forKey: .sampleRate)
+        channelCount = try container.decodeIfPresent(Int.self, forKey: .channelCount)
+        frameCount = try container.decodeIfPresent(Int.self, forKey: .frameCount)
+        durationSeconds = try container.decodeIfPresent(Double.self, forKey: .durationSeconds)
+        fileType = try container.decodeIfPresent(String.self, forKey: .fileType)
+        formatDetails = try container.decodeIfPresent(String.self, forKey: .formatDetails)
+        originalURL = nil
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(fileName, forKey: .fileName)
+        try container.encodeIfPresent(fileExtension, forKey: .fileExtension)
+        try container.encodeIfPresent(sampleRate, forKey: .sampleRate)
+        try container.encodeIfPresent(channelCount, forKey: .channelCount)
+        try container.encodeIfPresent(frameCount, forKey: .frameCount)
+        try container.encodeIfPresent(durationSeconds, forKey: .durationSeconds)
+        try container.encodeIfPresent(fileType, forKey: .fileType)
+        try container.encodeIfPresent(formatDetails, forKey: .formatDetails)
+    }
 }
 
 nonisolated struct ActiveRegionInfo: Codable, Equatable, Hashable {

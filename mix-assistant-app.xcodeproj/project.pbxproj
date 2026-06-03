@@ -24,7 +24,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		37FFBBED2FCF3187004899D5 /* mix-assistant-app.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "mix-assistant-app.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		37FFBBED2FCF3187004899D5 /* Mix Assistant.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Mix Assistant.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		37FFBBFC2FCF3188004899D5 /* mix-assistant-appTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "mix-assistant-appTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		37FFBC062FCF3188004899D5 /* mix-assistant-appUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "mix-assistant-appUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -41160,7 +41160,7 @@
 		37FFBBEE2FCF3187004899D5 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				37FFBBED2FCF3187004899D5 /* mix-assistant-app.app */,
+				37FFBBED2FCF3187004899D5 /* Mix Assistant.app */,
 				37FFBBFC2FCF3188004899D5 /* mix-assistant-appTests.xctest */,
 				37FFBC062FCF3188004899D5 /* mix-assistant-appUITests.xctest */,
 			);
@@ -41193,7 +41193,7 @@
 			packageProductDependencies = (
 			);
 			productName = "mix-assistant-app";
-			productReference = 37FFBBED2FCF3187004899D5 /* mix-assistant-app.app */;
+			productReference = 37FFBBED2FCF3187004899D5 /* Mix Assistant.app */;
 			productType = "com.apple.product-type.application";
 		};
 		37FFBBFB2FCF3188004899D5 /* mix-assistant-appTests */ = {
@@ -41405,6 +41405,7 @@
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "Mix Assistant";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 			};
@@ -41460,6 +41461,7 @@
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "Mix Assistant";
 				SWIFT_COMPILATION_MODE = wholemodule;
 			};
 			name = Release;
@@ -41473,7 +41475,6 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = GR9GCA399A;
 				ENABLE_APP_SANDBOX = YES;
-				ENABLE_FILE_ACCESS_DOWNLOADS_FOLDER = readwrite;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_INCOMING_NETWORK_CONNECTIONS = NO;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = NO;
@@ -41515,11 +41516,23 @@
 					"$(PROJECT_DIR)/ReferenceApp/frontend/node_modules/.pnpm/@img+sharp-libvips-darwin-arm64@1.2.4/node_modules/@img/sharp-libvips-darwin-arm64/lib",
 					"$(PROJECT_DIR)/ReferenceApp/frontend/node_modules/.pnpm/lightningcss-darwin-arm64@1.32.0/node_modules/lightningcss-darwin-arm64",
 					"$(PROJECT_DIR)/ReferenceApp/frontend/node_modules/.pnpm/@unrs+resolver-binding-darwin-arm64@1.12.2/node_modules/@unrs/resolver-binding-darwin-arm64",
+					"$(PROJECT_DIR)/.ReferenceApp/backend/.venv/lib/python3.14/site-packages/_soundfile_data",
+					"$(PROJECT_DIR)/.ReferenceApp/backend/.venv/lib/python3.14/site-packages/llvmlite/binding",
+					"$(PROJECT_DIR)/.ReferenceApp/backend/.venv/lib/python3.14/site-packages/numpy/_core/lib",
+					"$(PROJECT_DIR)/.ReferenceApp/backend/.venv/lib/python3.14/site-packages/numpy/random/lib",
+					"$(PROJECT_DIR)/.ReferenceApp/backend/.venv/lib/python3.14/site-packages/pydantic_core",
+					"$(PROJECT_DIR)/.ReferenceApp/backend/.venv/lib/python3.14/site-packages/scipy/.dylibs",
+					"$(PROJECT_DIR)/.ReferenceApp/backend/.venv/lib/python3.14/site-packages/sklearn/.dylibs",
+					"$(PROJECT_DIR)/.ReferenceApp/frontend/node_modules/.pnpm/@img+sharp-libvips-darwin-arm64@1.2.4/node_modules/@img/sharp-libvips-darwin-arm64/lib",
+					"$(PROJECT_DIR)/.ReferenceApp/frontend/node_modules/.pnpm/@next+swc-darwin-arm64@16.2.6/node_modules/@next/swc-darwin-arm64",
+					"$(PROJECT_DIR)/.ReferenceApp/frontend/node_modules/.pnpm/@tailwindcss+oxide-darwin-arm64@4.3.0/node_modules/@tailwindcss/oxide-darwin-arm64",
+					"$(PROJECT_DIR)/.ReferenceApp/frontend/node_modules/.pnpm/@unrs+resolver-binding-darwin-arm64@1.12.2/node_modules/@unrs/resolver-binding-darwin-arm64",
+					"$(PROJECT_DIR)/.ReferenceApp/frontend/node_modules/.pnpm/lightningcss-darwin-arm64@1.32.0/node_modules/lightningcss-darwin-arm64",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.3;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.joumlab.mix-assistant-app";
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = "Mix Assistant";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = auto;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -41543,7 +41556,6 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = GR9GCA399A;
 				ENABLE_APP_SANDBOX = YES;
-				ENABLE_FILE_ACCESS_DOWNLOADS_FOLDER = readwrite;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_INCOMING_NETWORK_CONNECTIONS = NO;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = NO;
@@ -41585,11 +41597,23 @@
 					"$(PROJECT_DIR)/ReferenceApp/frontend/node_modules/.pnpm/@img+sharp-libvips-darwin-arm64@1.2.4/node_modules/@img/sharp-libvips-darwin-arm64/lib",
 					"$(PROJECT_DIR)/ReferenceApp/frontend/node_modules/.pnpm/lightningcss-darwin-arm64@1.32.0/node_modules/lightningcss-darwin-arm64",
 					"$(PROJECT_DIR)/ReferenceApp/frontend/node_modules/.pnpm/@unrs+resolver-binding-darwin-arm64@1.12.2/node_modules/@unrs/resolver-binding-darwin-arm64",
+					"$(PROJECT_DIR)/.ReferenceApp/backend/.venv/lib/python3.14/site-packages/_soundfile_data",
+					"$(PROJECT_DIR)/.ReferenceApp/backend/.venv/lib/python3.14/site-packages/llvmlite/binding",
+					"$(PROJECT_DIR)/.ReferenceApp/backend/.venv/lib/python3.14/site-packages/numpy/_core/lib",
+					"$(PROJECT_DIR)/.ReferenceApp/backend/.venv/lib/python3.14/site-packages/numpy/random/lib",
+					"$(PROJECT_DIR)/.ReferenceApp/backend/.venv/lib/python3.14/site-packages/pydantic_core",
+					"$(PROJECT_DIR)/.ReferenceApp/backend/.venv/lib/python3.14/site-packages/scipy/.dylibs",
+					"$(PROJECT_DIR)/.ReferenceApp/backend/.venv/lib/python3.14/site-packages/sklearn/.dylibs",
+					"$(PROJECT_DIR)/.ReferenceApp/frontend/node_modules/.pnpm/@img+sharp-libvips-darwin-arm64@1.2.4/node_modules/@img/sharp-libvips-darwin-arm64/lib",
+					"$(PROJECT_DIR)/.ReferenceApp/frontend/node_modules/.pnpm/@next+swc-darwin-arm64@16.2.6/node_modules/@next/swc-darwin-arm64",
+					"$(PROJECT_DIR)/.ReferenceApp/frontend/node_modules/.pnpm/@tailwindcss+oxide-darwin-arm64@4.3.0/node_modules/@tailwindcss/oxide-darwin-arm64",
+					"$(PROJECT_DIR)/.ReferenceApp/frontend/node_modules/.pnpm/@unrs+resolver-binding-darwin-arm64@1.12.2/node_modules/@unrs/resolver-binding-darwin-arm64",
+					"$(PROJECT_DIR)/.ReferenceApp/frontend/node_modules/.pnpm/lightningcss-darwin-arm64@1.32.0/node_modules/lightningcss-darwin-arm64",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.3;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.joumlab.mix-assistant-app";
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = "Mix Assistant";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = auto;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;

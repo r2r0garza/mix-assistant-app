@@ -8,6 +8,10 @@ import AppKit
 struct ContentView: View {
     @State private var store = MixSessionStore()
     @State private var renamingSessionID: MixSession.ID?
+    @State private var renamingFolderID: MixSessionFolder.ID?
+    @State private var pendingSessionDeletion: MixSession?
+    @State private var pendingFolderDeletion: MixSessionFolder?
+    @State private var expandedFolderIDs: Set<MixSessionFolder.ID> = []
     @State private var renameDraft: String = ""
 
     var body: some View {
@@ -15,7 +19,7 @@ struct ContentView: View {
             sidebar
         } detail: {
             if let session = store.selectedSession {
-                SessionDetailView(mixSession: session)
+                SessionDetailView(mixSession: session, store: store)
                     .id(session.id)
             } else {
                 ContentUnavailableView(
@@ -25,40 +29,170 @@ struct ContentView: View {
                 )
             }
         }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    store.addSession()
-                } label: {
-                    Label("New Session", systemImage: "plus")
-                }
-            }
-        }
-        .alert("Rename Session", isPresented: renameAlertBinding) {
+        .alert("Rename Session", isPresented: renameSessionAlertBinding) {
             TextField("Name", text: $renameDraft)
-            Button("Save") { commitRename() }
+            Button("Save") { commitSessionRename() }
             Button("Cancel", role: .cancel) { renamingSessionID = nil }
+        }
+        .alert("Rename Folder", isPresented: renameFolderAlertBinding) {
+            TextField("Name", text: $renameDraft)
+            Button("Save") { commitFolderRename() }
+            Button("Cancel", role: .cancel) { renamingFolderID = nil }
+        }
+        .alert("Delete Session?", isPresented: deleteSessionAlertBinding, presenting: pendingSessionDeletion) { session in
+            Button("Delete", role: .destructive) {
+                store.delete(session)
+                pendingSessionDeletion = nil
+            }
+            Button("Cancel", role: .cancel) { pendingSessionDeletion = nil }
+        } message: { session in
+            Text("\"\(session.name)\" will be permanently deleted.")
+        }
+        .alert("Delete Folder?", isPresented: deleteFolderAlertBinding, presenting: pendingFolderDeletion) { folder in
+            Button("Delete", role: .destructive) {
+                store.delete(folder)
+                expandedFolderIDs.remove(folder.id)
+                pendingFolderDeletion = nil
+            }
+            Button("Cancel", role: .cancel) { pendingFolderDeletion = nil }
+        } message: { folder in
+            let sessionCount = store.sessions(in: folder.id).count
+            Text("\"\(folder.name)\" and \(sessionCount) contained session\(sessionCount == 1 ? "" : "s") will be permanently deleted.")
         }
     }
 
     private var sidebar: some View {
         List(selection: $store.selectedID) {
-            ForEach(store.sessions) { session in
-                Text(session.name)
-                    .tag(Optional(session.id))
-                    .contextMenu {
-                        Button("Rename") { startRename(session) }
-                        Button("Delete", role: .destructive) { store.delete(session) }
+            Section {
+                ForEach(store.sessions(in: nil)) { session in
+                    sessionRow(session)
+                }
+                .onMove { source, destination in
+                    reorderSessions(in: nil, fromOffsets: source, toOffset: destination)
+                }
+            } header: {
+                unfiledHeader
+            }
+
+            ForEach(store.folders) { folder in
+                DisclosureGroup(isExpanded: folderExpansionBinding(for: folder)) {
+                    ForEach(store.sessions(in: folder.id)) { session in
+                        sessionRow(session)
                     }
+                    .onMove { source, destination in
+                        reorderSessions(in: folder.id, fromOffsets: source, toOffset: destination)
+                    }
+
+                    if store.sessions(in: folder.id).isEmpty {
+                        Text("No sessions")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .dropDestination(for: String.self) { ids, _ in
+                                return moveDroppedSessions(ids, to: folder.id)
+                            }
+                    }
+                } label: {
+                    folderHeader(folder)
+                }
+            }
+            .onMove { source, destination in
+                reorderFolders(fromOffsets: source, toOffset: destination)
             }
         }
         .navigationTitle("Sessions")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                addMenu
+            }
+        }
     }
 
-    private var renameAlertBinding: Binding<Bool> {
+    private var addMenu: some View {
+        Menu {
+            Button {
+                store.addSession()
+            } label: {
+                Label("New Session", systemImage: "doc.badge.plus")
+            }
+
+            Button {
+                let folder = store.addFolder()
+                expandedFolderIDs.insert(folder.id)
+            } label: {
+                Label("New Folder", systemImage: "folder.badge.plus")
+            }
+        } label: {
+            Label("Add", systemImage: "plus")
+        }
+    }
+
+    private func sessionRow(_ session: MixSession) -> some View {
+        Label(session.name, systemImage: "doc.text")
+            .tag(Optional(session.id))
+            .draggable(session.id.uuidString)
+            .contextMenu {
+                Button("Rename") { startRename(session) }
+                Button("Delete", role: .destructive) { pendingSessionDeletion = session }
+            }
+    }
+
+    private var unfiledHeader: some View {
+        Label("Sessions", systemImage: "tray")
+            .dropDestination(for: String.self) { ids, _ in
+                return moveDroppedSessions(ids, to: nil)
+            }
+    }
+
+    private func folderHeader(_ folder: MixSessionFolder) -> some View {
+        Label(folder.name, systemImage: "folder")
+            .contextMenu {
+                Button("New Session") { store.addSession(folderID: folder.id) }
+                Button("Rename") { startRename(folder) }
+                Button("Delete", role: .destructive) { pendingFolderDeletion = folder }
+            }
+            .dropDestination(for: String.self) { ids, _ in
+                return moveDroppedSessions(ids, to: folder.id)
+            }
+    }
+
+    private func folderExpansionBinding(for folder: MixSessionFolder) -> Binding<Bool> {
+        Binding(
+            get: { expandedFolderIDs.contains(folder.id) },
+            set: { isExpanded in
+                if isExpanded {
+                    expandedFolderIDs.insert(folder.id)
+                } else {
+                    expandedFolderIDs.remove(folder.id)
+                }
+            }
+        )
+    }
+
+    private var renameSessionAlertBinding: Binding<Bool> {
         Binding(
             get: { renamingSessionID != nil },
             set: { if !$0 { renamingSessionID = nil } }
+        )
+    }
+
+    private var renameFolderAlertBinding: Binding<Bool> {
+        Binding(
+            get: { renamingFolderID != nil },
+            set: { if !$0 { renamingFolderID = nil } }
+        )
+    }
+
+    private var deleteSessionAlertBinding: Binding<Bool> {
+        Binding(
+            get: { pendingSessionDeletion != nil },
+            set: { if !$0 { pendingSessionDeletion = nil } }
+        )
+    }
+
+    private var deleteFolderAlertBinding: Binding<Bool> {
+        Binding(
+            get: { pendingFolderDeletion != nil },
+            set: { if !$0 { pendingFolderDeletion = nil } }
         )
     }
 
@@ -67,16 +201,55 @@ struct ContentView: View {
         renamingSessionID = session.id
     }
 
-    private func commitRename() {
+    private func startRename(_ folder: MixSessionFolder) {
+        renameDraft = folder.name
+        renamingFolderID = folder.id
+    }
+
+    private func commitSessionRename() {
         defer { renamingSessionID = nil }
         guard let id = renamingSessionID,
               let session = store.sessions.first(where: { $0.id == id }) else { return }
         store.rename(session, to: renameDraft)
     }
+
+    private func commitFolderRename() {
+        defer { renamingFolderID = nil }
+        guard let id = renamingFolderID,
+              let folder = store.folders.first(where: { $0.id == id }) else { return }
+        store.rename(folder, to: renameDraft)
+    }
+
+    private func moveDroppedSessions(_ ids: [String], to folderID: MixSessionFolder.ID?) -> Bool {
+        var movedSession = false
+        for idString in ids {
+            guard let id = UUID(uuidString: idString),
+                  let session = store.sessions.first(where: { $0.id == id }) else { continue }
+            store.move(session, to: folderID)
+            movedSession = true
+        }
+        if movedSession, let folderID {
+            expandedFolderIDs.insert(folderID)
+        }
+        return movedSession
+    }
+
+    private func reorderSessions(in folderID: MixSessionFolder.ID?, fromOffsets source: IndexSet, toOffset destination: Int) {
+        var reorderedSessions = store.sessions(in: folderID)
+        reorderedSessions.move(fromOffsets: source, toOffset: destination)
+        store.reorderSessions(in: folderID, matching: reorderedSessions.map(\.id))
+    }
+
+    private func reorderFolders(fromOffsets source: IndexSet, toOffset destination: Int) {
+        var reorderedFolders = store.folders
+        reorderedFolders.move(fromOffsets: source, toOffset: destination)
+        store.reorderFolders(matching: reorderedFolders.map(\.id))
+    }
 }
 
 struct SessionDetailView: View {
     @Bindable var mixSession: MixSession
+    var store: MixSessionStore
 
     @State private var isFileImporterPresented = false
     @State private var isFolderImporterPresented = false
@@ -98,7 +271,7 @@ struct SessionDetailView: View {
     }
 
     private var result: AnalysisResult? {
-        mixSession.analysisSession?.result
+        mixSession.analysisSession?.result ?? mixSession.persistedResult
     }
 
     private var isAnalyzing: Bool {
@@ -128,7 +301,7 @@ struct SessionDetailView: View {
                 Button {
                     runAnalysis()
                 } label: {
-                    Label(mixSession.analysisSession == nil ? "Analyze" : "Reanalyze", systemImage: "waveform.path.ecg")
+                    Label(result == nil ? "Analyze" : "Reanalyze", systemImage: "waveform.path.ecg")
                 }
                 .disabled(mixSession.importedCandidates.isEmpty || isAnalyzing)
 
@@ -272,7 +445,10 @@ struct SessionDetailView: View {
                 }
             }
             .pickerStyle(.menu)
-            .onChange(of: mixSession.selectedGenre) { _, _ in reanalyzeIfPossible() }
+            .onChange(of: mixSession.selectedGenre) { _, _ in
+                store.save()
+                reanalyzeIfPossible()
+            }
 
             Picker("Mix Intent", selection: $mixSession.selectedMixIntent) {
                 ForEach(MixIntent.allCases) { intent in
@@ -280,11 +456,17 @@ struct SessionDetailView: View {
                 }
             }
             .pickerStyle(.menu)
-            .onChange(of: mixSession.selectedMixIntent) { _, _ in reanalyzeIfPossible() }
+            .onChange(of: mixSession.selectedMixIntent) { _, _ in
+                store.save()
+                reanalyzeIfPossible()
+            }
 
             Toggle("Active LUFS", isOn: $mixSession.usesActiveRegionLUFS)
                 .toggleStyle(.switch)
-                .onChange(of: mixSession.usesActiveRegionLUFS) { _, _ in reanalyzeIfPossible() }
+                .onChange(of: mixSession.usesActiveRegionLUFS) { _, _ in
+                    store.save()
+                    reanalyzeIfPossible()
+                }
         }
     }
 
@@ -314,14 +496,16 @@ struct SessionDetailView: View {
                         releaseSecurityScopedResources()
                         mixSession.importedCandidates = []
                         mixSession.analysisSession = nil
+                        mixSession.persistedResult = nil
                         mixSession.typeOverrides = [:]
                         mixSession.groupOverrides = [:]
                         mixSession.exportedAudioFiles = []
                         mixSession.statusMessage = "Import audio files or a ZIP archive to begin."
+                        store.save()
                     } label: {
                         Label("Clear", systemImage: "trash")
                     }
-                    .disabled(mixSession.importedCandidates.isEmpty && mixSession.analysisSession == nil)
+                    .disabled(mixSession.importedCandidates.isEmpty && result == nil)
                 }
                 .buttonStyle(.bordered)
 
@@ -449,7 +633,10 @@ struct SessionDetailView: View {
         Group {
             Picker("Type", selection: Binding(
                 get: { mixSession.typeOverrides[track.name] ?? track.trackType },
-                set: { mixSession.typeOverrides[track.name] = $0 }
+                set: {
+                    mixSession.typeOverrides[track.name] = $0
+                    store.save()
+                }
             )) {
                 ForEach(TrackType.allCases) { type in
                     Text(displayName(type.rawValue)).tag(type)
@@ -459,7 +646,10 @@ struct SessionDetailView: View {
 
             Picker("Group", selection: Binding(
                 get: { mixSession.groupOverrides[track.name] ?? MixAssistantProfiles.groupName(for: track.trackType) },
-                set: { mixSession.groupOverrides[track.name] = $0 }
+                set: {
+                    mixSession.groupOverrides[track.name] = $0
+                    store.save()
+                }
             )) {
                 ForEach(GroupName.allCases) { group in
                     Text(group.rawValue).tag(group)
@@ -475,7 +665,7 @@ struct SessionDetailView: View {
         } label: {
             Label("Reanalyze", systemImage: "arrow.clockwise")
         }
-        .disabled(mixSession.analysisSession == nil || isAnalyzing)
+        .disabled(mixSession.analysisSession == nil || mixSession.importedCandidates.isEmpty || isAnalyzing)
         .buttonStyle(.bordered)
     }
 
@@ -736,12 +926,14 @@ struct SessionDetailView: View {
                 await MainActor.run {
                     target.importedCandidates = candidates
                     target.analysisSession = nil
+                    target.persistedResult = nil
                     target.typeOverrides = [:]
                     target.groupOverrides = [:]
                     target.exportedAudioFiles = []
                     target.progress = nil
                     target.statusMessage = "Imported \(candidates.count) audio file\(candidates.count == 1 ? "" : "s")."
                     target.analysisTask = nil
+                    store.save()
                 }
             } catch is CancellationError {
                 await MainActor.run {
@@ -776,10 +968,12 @@ struct SessionDetailView: View {
                 }
                 await MainActor.run {
                     target.analysisSession = newSession
+                    target.persistedResult = newSession.result
                     target.lastAnalysisDate = Date()
                     target.progress = nil
                     target.statusMessage = "Analysis complete."
                     target.analysisTask = nil
+                    store.save()
                 }
             } catch is CancellationError {
                 await MainActor.run {
@@ -798,7 +992,7 @@ struct SessionDetailView: View {
     }
 
     private func reanalyzeIfPossible() {
-        guard let analysisSession = mixSession.analysisSession else { return }
+        guard let analysisSession = mixSession.analysisSession, !mixSession.importedCandidates.isEmpty else { return }
         let coordinator = analysisCoordinator
         let options = currentAnalysisOptions()
         let target = mixSession
@@ -813,10 +1007,12 @@ struct SessionDetailView: View {
                 }
                 await MainActor.run {
                     target.analysisSession = newSession
+                    target.persistedResult = newSession.result
                     target.lastAnalysisDate = Date()
                     target.progress = nil
                     target.statusMessage = "Analysis complete."
                     target.analysisTask = nil
+                    store.save()
                 }
             } catch is CancellationError {
                 await MainActor.run {
