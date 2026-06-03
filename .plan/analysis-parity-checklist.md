@@ -34,6 +34,15 @@
 - Overhead, room, and hi-hat stay below kick/snare anchors.
 - Guitar and lead guitar stay below lead vocal context.
 - Confidence recalculates after relationship warnings.
+- Expanded taxonomy warnings are native additions beyond the original Python reference:
+  snare bottom support/phase balance, drum sample reinforcement, sparse cymbal accents,
+  bass DI/amp layering, bass synth low-end risk, guitar DI/reamp double-counting,
+  lead guitar/vocal masking, orchestral support masking, low strings/brass/woodwind
+  conflicts, conservative harp/orchestral percussion treatment, and ambiguous bass
+  classification confidence reduction.
+- Representative phase 11 unit coverage records raw/capped/final gain stability through
+  the existing recommendation tests and verifies family/source/role metadata from the
+  expanded taxonomy tests.
 
 ## Groups
 

@@ -67,6 +67,12 @@ Expand filename-based instrument classification to recognize detailed drum, bass
 
 ## Completion Notes
 
-Status: Not started
+Status: Implemented
+
+Added explicit `TrackType` cases, default metadata, base targets, group membership, and filename phrase rules for the detailed phase 9 instrument taxonomy.
+
+Classifier ordering is specific-first: drum samples and close-mic variants precede generic drum fallbacks; bass synth/orchestral/DI/amp precede generic bass; lead-guitar source variants precede generic lead guitar and rhythm-guitar variants; orchestral sections and named instruments precede broad keys/synth fallbacks.
+
+Ambiguous bass handling is token/phrase based. `bass.wav` remains generic bass guitar, `double bass.wav`, `contrabass.wav`, `upright bass.wav`, `basses.wav`, and `orchestral bass.wav` classify as `orchestral_bass`, and `bass synth.wav`, `synth bass.wav`, `sub bass.wav`, and `808 bass.wav` classify as `bass_synth` with synth source metadata. Token boundaries intentionally prevent `bassoon.wav` from matching generic bass.
 
 Record classifier ordering decisions, ambiguity handling, and any intentionally unsupported phrases here.

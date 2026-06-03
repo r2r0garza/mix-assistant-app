@@ -105,6 +105,12 @@ struct ContentView: View {
                 addMenu
             }
         }
+        .onAppear {
+            expandSelectedSessionFolder()
+        }
+        .onChange(of: store.selectedID) { _, _ in
+            expandSelectedSessionFolder()
+        }
     }
 
     private var addMenu: some View {
@@ -166,6 +172,12 @@ struct ContentView: View {
                 }
             }
         )
+    }
+
+    private func expandSelectedSessionFolder() {
+        guard let selectedID = store.selectedID,
+              let folderID = store.sessions.first(where: { $0.id == selectedID })?.folderID else { return }
+        expandedFolderIDs.insert(folderID)
     }
 
     private var renameSessionAlertBinding: Binding<Bool> {
@@ -412,7 +424,7 @@ struct SessionDetailView: View {
     }
 
     private var profilePanel: some View {
-        panel("Profile") {
+        panel("Profile - \(mixSession.name)") {
             VStack(alignment: .leading, spacing: 12) {
                 ViewThatFits {
                     HStack(alignment: .top, spacing: 12) {
@@ -589,9 +601,10 @@ struct SessionDetailView: View {
                         .font(.headline)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    Text("\(displayName(track.role.rawValue)) role")
+                    Text("\(displayName(track.instrumentType.rawValue)) / \(displayName(track.family.rawValue)) / \(displayName(track.sourceType.rawValue)) / \(displayName(track.role.rawValue))")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .lineLimit(2)
                 }
 
                 Spacer(minLength: 8)
@@ -607,6 +620,10 @@ struct SessionDetailView: View {
                 metricTile("RMS", formatNumber(track.metrics.rmsDBFS))
                 metricTile("Peak", formatNumber(track.metrics.peakDBFS))
                 metricTile("True Peak", formatNumber(track.metrics.truePeakDBFS))
+                metricTile("Target", "\(formatNumber(track.recommendation.finalTargetRange.lower)) to \(formatNumber(track.recommendation.finalTargetRange.upper))")
+                metricTile("Genre Target", "\(formatNumber(track.recommendation.genreAdjustedTargetRange.lower)) to \(formatNumber(track.recommendation.genreAdjustedTargetRange.upper))")
+                metricTile("Raw Gain", formatDB(track.recommendation.rawGainDB))
+                metricTile("Capped Gain", formatDB(track.recommendation.cappedGainDB))
                 metricTile("Confidence", track.recommendation.confidence.rawValue)
             }
 

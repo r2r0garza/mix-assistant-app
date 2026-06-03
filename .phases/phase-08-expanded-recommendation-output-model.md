@@ -59,6 +59,12 @@ Extend the native recommendation data model so the engine can represent richer i
 
 ## Completion Notes
 
-Status: Not started
+Status: Complete
 
-Record additive output-model decisions and compatibility notes here.
+Added `InstrumentFamily` and `SourceType`, expanded `TrackRole`, and added deterministic metadata defaults for every existing `TrackType`.
+
+`AnalyzedTrack` now carries `instrumentType`, `family`, and `sourceType` alongside the existing `trackType`, `role`, metrics, and recommendation data. Decoding remains additive: older encoded tracks without the new metadata derive defaults from `trackType`.
+
+CSV/text exports and track rows expose instrument type, family, source type, role, target ranges, raw gain, capped gain, final gain, confidence, and warnings. Existing track types and gain formulas were preserved.
+
+Validation: `BuildProject` succeeded. Xcode live diagnostics passed for changed app/domain files and domain tests. The current Xcode test runner discovered tests but reported them as not run; direct `xcodebuild test` reported that `mix-assistant-appTests` is not runnable from the current scheme/test plan configuration.

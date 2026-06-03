@@ -79,6 +79,20 @@ Add warnings and parity coverage for the expanded instrument taxonomy so conserv
 
 ## Completion Notes
 
-Status: Not started
+Status: Complete
 
-Record warning wording decisions, parity fixture coverage, and intentional deviations here.
+Warning wording decisions:
+
+- Added deterministic source/type warnings for conservative source classes: sparse cymbal accents, china cymbal harshness, ride balance, guitar DI reamp sources, brass, flute, harp, sparse orchestral accents, and mallet percussion.
+- Added context warnings during final relationship evaluation so warnings only appear when supporting sources are present: snare top/bottom, acoustic drum plus sample reinforcement, bass DI plus amp, bass synth plus kick/bass, guitar DI plus mic/IR, guitar mic plus IR, lead guitar plus lead vocal, orchestral sections plus lead vocal, low strings/tuba/timpani plus kick/bass, and piano plus kick/bass or lead vocal.
+- Ambiguous bare `bass` classification now warns to verify bass guitar vs orchestral bass and lowers confidence through the existing warning-confidence path.
+
+Parity fixture coverage:
+
+- `RecommendationEngineTests.phaseElevenTypeWarningsAndAmbiguousBassClassificationAreDeterministic` covers deterministic type warnings and ambiguous bass confidence.
+- `RecommendationEngineTests.phaseElevenContextWarningsCoverExpandedTaxonomyRelationships` covers the phase user-testable source set and verifies support, masking, phase/polarity, low-end, reamp, and sparse/accent risks.
+- Existing phase 8-10 tests continue to cover raw/capped/final gain values, confidence recalculation, family/source type/role metadata, relationship caps, groups, and expanded collisions.
+
+Intentional deviations:
+
+- These warning rules are native expanded-taxonomy behavior beyond the original Python reference app. They are documented in `.plan/analysis-parity-checklist.md` as native additions instead of exact Python parity expectations.

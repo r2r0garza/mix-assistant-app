@@ -76,6 +76,20 @@ Teach the static recommendation engine how to use expanded family, source type, 
 
 ## Completion Notes
 
-Status: Not started
+Status: Completed
 
-Record formula changes, relationship-cap choices, and any deviations from the rough target guidance here.
+Implemented conservative native extensions on top of the existing deterministic pipeline:
+
+- Added separate Strings, Brass, Woodwinds, and Orchestral Percussion groups.
+- Lowered default targets for reamp/source-only DI, sample reinforcement, and snare-bottom support layers.
+- Expanded genre offsets to related audible variants such as kick in/out, snare top, guitar mic/IR, lead guitar mic/IR, bass DI/amp/synth, and piano/harp while leaving DI/sample reinforcement conservative.
+- Added max-boost caps for sparse cymbals, sample reinforcement, snare bottom, guitar DI/reamp sources, and string samples.
+- Added final relationship caps for snare bottom vs top, sample layers vs acoustic primaries, guitar DI vs audible mic/IR, sparse cymbal accents vs drum anchors, counter-melodies vs primary melody, and orchestral support vs lead vocal.
+- Expanded internal group balance and collision checks for detailed drum, bass, guitar, and orchestral source types.
+
+Validation:
+
+- `BuildProject` passed.
+- Xcode live diagnostics passed for the touched domain/profile/recommendation/test files.
+- `ExecuteSnippet` verified representative snare-bottom, guitar-DI, kick-sample, and cymbal-accent caps.
+- `RunAllTests` and direct `xcodebuild test` were blocked by the local Xcode test environment: the MCP test action returned all tests as "No result"; direct `xcodebuild` first could not write to the default DerivedData test logs, then with `/private/tmp` DerivedData failed before test execution because `swift-plugin-server` returned malformed responses for `ObservationMacros.ObservableMacro`.

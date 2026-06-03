@@ -43,28 +43,74 @@ nonisolated struct ProfileOffsetSet {
 nonisolated enum MixAssistantProfiles {
     static let baseInstrumentTargets: [TrackType: TargetRange] = [
         .kick: TargetRange(lower: -34.0, upper: -28.0),
+        .kickIn: TargetRange(lower: -34.0, upper: -28.0),
+        .kickOut: TargetRange(lower: -34.0, upper: -28.0),
+        .kickSample: TargetRange(lower: -40.0, upper: -34.0),
         .snare: TargetRange(lower: -30.0, upper: -24.0),
+        .snareTop: TargetRange(lower: -30.0, upper: -24.0),
+        .snareBottom: TargetRange(lower: -38.0, upper: -32.0),
+        .snareSample: TargetRange(lower: -36.0, upper: -30.0),
         .tom: TargetRange(lower: -32.0, upper: -26.0),
+        .tomHi: TargetRange(lower: -32.0, upper: -26.0),
+        .tomMid: TargetRange(lower: -32.0, upper: -26.0),
+        .tomFloor: TargetRange(lower: -32.0, upper: -26.0),
+        .tomSample: TargetRange(lower: -38.0, upper: -32.0),
         .hihat: TargetRange(lower: -42.0, upper: -36.0),
         .overhead: TargetRange(lower: -38.0, upper: -32.0),
+        .ride: TargetRange(lower: -42.0, upper: -36.0),
+        .crash: TargetRange(lower: -42.0, upper: -36.0),
+        .china: TargetRange(lower: -42.0, upper: -36.0),
         .room: TargetRange(lower: -42.0, upper: -34.0),
         .drumParallel: TargetRange(lower: -36.0, upper: -30.0),
         .drumFX: TargetRange(lower: -46.0, upper: -38.0),
         .bass: TargetRange(lower: -24.0, upper: -20.0),
+        .bassDI: TargetRange(lower: -24.0, upper: -20.0),
+        .bassAmp: TargetRange(lower: -24.0, upper: -20.0),
+        .bassSynth: TargetRange(lower: -24.0, upper: -20.0),
+        .orchestralBass: TargetRange(lower: -30.0, upper: -24.0),
         .guitar: TargetRange(lower: -26.0, upper: -22.0),
+        .guitarMic: TargetRange(lower: -26.0, upper: -22.0),
+        .guitarIR: TargetRange(lower: -26.0, upper: -22.0),
+        .guitarDI: TargetRange(lower: -38.0, upper: -32.0),
+        .guitarSample: TargetRange(lower: -32.0, upper: -26.0),
         .guitarLead: TargetRange(lower: -24.0, upper: -20.0),
+        .guitarLeadMic: TargetRange(lower: -24.0, upper: -20.0),
+        .guitarLeadIR: TargetRange(lower: -24.0, upper: -20.0),
+        .guitarLeadDI: TargetRange(lower: -36.0, upper: -30.0),
+        .guitarLeadSample: TargetRange(lower: -30.0, upper: -24.0),
         .vocalLead: TargetRange(lower: -22.0, upper: -18.0),
         .vocalBV: TargetRange(lower: -30.0, upper: -24.0),
         .keys: TargetRange(lower: -26.0, upper: -22.0),
+        .piano: TargetRange(lower: -26.0, upper: -22.0),
+        .harp: TargetRange(lower: -28.0, upper: -22.0),
         .synth: TargetRange(lower: -28.0, upper: -22.0),
+        .violin: TargetRange(lower: -30.0, upper: -24.0),
+        .viola: TargetRange(lower: -30.0, upper: -24.0),
+        .cello: TargetRange(lower: -30.0, upper: -24.0),
+        .stringSection: TargetRange(lower: -30.0, upper: -24.0),
+        .stringSample: TargetRange(lower: -30.0, upper: -24.0),
+        .stringEnsemble: TargetRange(lower: -30.0, upper: -24.0),
+        .horn: TargetRange(lower: -30.0, upper: -24.0),
+        .trumpet: TargetRange(lower: -30.0, upper: -24.0),
+        .trombone: TargetRange(lower: -30.0, upper: -24.0),
+        .tuba: TargetRange(lower: -30.0, upper: -24.0),
+        .brassSection: TargetRange(lower: -30.0, upper: -24.0),
+        .flute: TargetRange(lower: -30.0, upper: -24.0),
+        .clarinet: TargetRange(lower: -30.0, upper: -24.0),
+        .oboe: TargetRange(lower: -30.0, upper: -24.0),
+        .bassoon: TargetRange(lower: -30.0, upper: -24.0),
+        .woodwindSection: TargetRange(lower: -30.0, upper: -24.0),
+        .timpani: TargetRange(lower: -32.0, upper: -26.0),
+        .orchestralPercussion: TargetRange(lower: -34.0, upper: -28.0),
+        .malletPercussion: TargetRange(lower: -32.0, upper: -26.0),
         .unknown: TargetRange(lower: -28.0, upper: -24.0),
     ]
 
     static let trackRoles: [TrackType: TrackRole] = [
-        .kick: .anchor, .snare: .anchor, .tom: .support, .hihat: .support,
-        .overhead: .ambience, .room: .ambience, .drumParallel: .parallel, .drumFX: .fx,
-        .bass: .anchor, .guitar: .support, .guitarLead: .lead, .vocalLead: .lead,
-        .vocalBV: .background, .keys: .support, .synth: .support, .unknown: .unknown,
+        .kick: .anchor, .snare: .anchor, .tom: .accent, .hihat: .support,
+        .overhead: .support, .room: .pad, .drumParallel: .parallel, .drumFX: .fx,
+        .bass: .anchor, .guitar: .support, .guitarLead: .melody, .vocalLead: .featured,
+        .vocalBV: .reinforcement, .keys: .support, .synth: .pad, .unknown: .unknown,
     ]
 
     static let baseGroupTargets: [GroupName: TargetRange] = [
@@ -72,6 +118,10 @@ nonisolated enum MixAssistantProfiles {
         .bass: TargetRange(lower: -22.0, upper: -18.0),
         .guitars: TargetRange(lower: -22.0, upper: -18.0),
         .keysSynths: TargetRange(lower: -24.0, upper: -18.0),
+        .strings: TargetRange(lower: -26.0, upper: -20.0),
+        .brass: TargetRange(lower: -26.0, upper: -20.0),
+        .woodwinds: TargetRange(lower: -28.0, upper: -22.0),
+        .orchestralPercussion: TargetRange(lower: -26.0, upper: -20.0),
         .leadVocals: TargetRange(lower: -20.0, upper: -16.0),
         .backgroundVocals: TargetRange(lower: -28.0, upper: -22.0),
         .unknown: TargetRange(lower: -28.0, upper: -24.0),
@@ -92,6 +142,12 @@ nonisolated enum MixAssistantProfiles {
         "hihat_below_drums": 10.0,
         "guitar_below_lead": 3.0,
         "lead_guitar_below_lead": 1.0,
+        "counter_melody_below_lead": 3.0,
+        "snare_bottom_below_top": 8.0,
+        "sample_below_primary": 4.0,
+        "guitar_di_below_audible_source": 12.0,
+        "sparse_accent_below_drums": 12.0,
+        "orchestral_support_below_lead": 5.0,
     ]
 
     static let baseWarningThresholds = WarningThresholds(
@@ -108,15 +164,41 @@ nonisolated enum MixAssistantProfiles {
         "default": 12.0,
         "group_default": 12.0,
         TrackType.overhead.rawValue: 6.0,
+        TrackType.ride.rawValue: 4.0,
+        TrackType.crash.rawValue: 3.0,
+        TrackType.china.rawValue: 3.0,
+        TrackType.kickSample.rawValue: 4.0,
+        TrackType.snareBottom.rawValue: 4.0,
+        TrackType.snareSample.rawValue: 4.0,
+        TrackType.tomSample.rawValue: 4.0,
         TrackType.room.rawValue: 5.0,
         TrackType.drumFX.rawValue: 5.0,
+        TrackType.guitarDI.rawValue: 0.0,
+        TrackType.guitarLeadDI.rawValue: 0.0,
+        TrackType.guitarSample.rawValue: 4.0,
+        TrackType.guitarLeadSample.rawValue: 4.0,
+        TrackType.stringSample.rawValue: 4.0,
     ]
 
     static let groupTypes: [GroupName: [TrackType]] = [
-        .drums: [.kick, .snare, .tom, .hihat, .overhead, .room, .drumParallel, .drumFX],
-        .bass: [.bass],
-        .guitars: [.guitar, .guitarLead],
-        .keysSynths: [.keys, .synth],
+        .drums: [
+            .kick, .kickIn, .kickOut, .kickSample,
+            .snare, .snareTop, .snareBottom, .snareSample,
+            .tom, .tomHi, .tomMid, .tomFloor, .tomSample,
+            .hihat, .overhead, .ride, .crash, .china, .room, .drumParallel, .drumFX,
+        ],
+        .bass: [.bass, .bassDI, .bassAmp, .bassSynth],
+        .guitars: [
+            .guitar, .guitarMic, .guitarIR, .guitarDI, .guitarSample,
+            .guitarLead, .guitarLeadMic, .guitarLeadIR, .guitarLeadDI, .guitarLeadSample,
+        ],
+        .keysSynths: [
+            .keys, .piano, .harp, .synth,
+        ],
+        .strings: [.violin, .viola, .cello, .orchestralBass, .stringSection, .stringSample, .stringEnsemble],
+        .brass: [.horn, .trumpet, .trombone, .tuba, .brassSection],
+        .woodwinds: [.flute, .clarinet, .oboe, .bassoon, .woodwindSection],
+        .orchestralPercussion: [.timpani, .orchestralPercussion, .malletPercussion],
         .leadVocals: [.vocalLead],
         .backgroundVocals: [.vocalBV],
         .unknown: [.unknown],
@@ -222,12 +304,14 @@ nonisolated enum MixAssistantProfiles {
     static func resolveProfile(genre: Genre = .neutral, mixIntent: MixIntent = .neutral) -> MixProfile {
         let genreData = genreProfiles[genre] ?? ProfileOffsetSet()
         let intentData = mixIntentProfiles[mixIntent] ?? ProfileOffsetSet()
-        let finalOffsets = sumOffsets(genreData.targetOffsets, intentData.targetOffsets)
+        let genreTargetOffsets = expandedTargetOffsets(genreData.targetOffsets)
+        let intentTargetOffsets = expandedTargetOffsets(intentData.targetOffsets)
+        let finalOffsets = sumOffsets(genreTargetOffsets, intentTargetOffsets)
         let finalGroupOffsets = sumOffsets(genreData.groupTargetOffsets, intentData.groupTargetOffsets)
 
         let genreAdjustedTargets = baseInstrumentTargets.mapValues { target in target }
-            .offsetting(with: genreData.targetOffsets)
-        let instrumentTargets = genreAdjustedTargets.offsetting(with: intentData.targetOffsets)
+            .offsetting(with: genreTargetOffsets)
+        let instrumentTargets = genreAdjustedTargets.offsetting(with: intentTargetOffsets)
         let genreAdjustedGroupTargets = baseGroupTargets.mapValues { target in target }
             .offsetting(with: genreData.groupTargetOffsets)
         let groupTargets = genreAdjustedGroupTargets.offsetting(with: intentData.groupTargetOffsets)
@@ -293,7 +377,15 @@ nonisolated enum MixAssistantProfiles {
     }
 
     static func role(for trackType: TrackType) -> TrackRole {
-        trackRoles[trackType] ?? .unknown
+        trackRoles[trackType] ?? TrackMetadata.role(for: trackType)
+    }
+
+    static func family(for trackType: TrackType) -> InstrumentFamily {
+        TrackMetadata.family(for: trackType)
+    }
+
+    static func sourceType(for trackType: TrackType) -> SourceType {
+        TrackMetadata.sourceType(for: trackType)
     }
 
     static func frequencyRange(for band: SpectralBand) -> FrequencyRange {
@@ -314,6 +406,31 @@ nonisolated enum MixAssistantProfiles {
             result[key] = (result[key] ?? 0.0) + value
         }
         return result
+    }
+
+    private static func expandedTargetOffsets(_ offsets: [TrackType: Double]) -> [TrackType: Double] {
+        let variantMap: [(TrackType, [TrackType])] = [
+            (.kick, [.kickIn, .kickOut]),
+            (.snare, [.snareTop]),
+            (.tom, [.tomHi, .tomMid, .tomFloor]),
+            (.bass, [.bassDI, .bassAmp, .bassSynth]),
+            (.guitar, [.guitarMic, .guitarIR]),
+            (.guitarLead, [.guitarLeadMic, .guitarLeadIR]),
+            (.keys, [.piano, .harp]),
+            (.synth, [.bassSynth]),
+            (.stringSection, [.stringEnsemble]),
+            (.brassSection, [.horn, .trumpet, .trombone]),
+            (.woodwindSection, [.flute, .clarinet, .oboe, .bassoon]),
+            (.orchestralPercussion, [.timpani, .malletPercussion]),
+        ]
+        var expanded = offsets
+        for (source, variants) in variantMap {
+            guard let offset = offsets[source] else { continue }
+            for variant in variants where expanded[variant] == nil {
+                expanded[variant] = offset
+            }
+        }
+        return expanded
     }
 }
 

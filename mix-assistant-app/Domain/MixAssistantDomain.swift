@@ -5,20 +5,102 @@ import Foundation
 
 nonisolated enum TrackType: String, CaseIterable, Codable, Hashable, Identifiable {
     case kick
+    case kickIn = "kick_in"
+    case kickOut = "kick_out"
+    case kickSample = "kick_sample"
     case snare
+    case snareTop = "snare_top"
+    case snareBottom = "snare_bottom"
+    case snareSample = "snare_sample"
     case tom
+    case tomHi = "tom_hi"
+    case tomMid = "tom_mid"
+    case tomFloor = "tom_floor"
+    case tomSample = "tom_sample"
     case hihat
     case overhead
+    case ride
+    case crash
+    case china
     case room
     case drumParallel = "drum_parallel"
     case drumFX = "drum_fx"
     case bass
+    case bassDI = "bass_di"
+    case bassAmp = "bass_amp"
+    case bassSynth = "bass_synth"
+    case orchestralBass = "orchestral_bass"
     case guitar
+    case guitarMic = "guitar_mic"
+    case guitarIR = "guitar_ir"
+    case guitarDI = "guitar_di"
+    case guitarSample = "guitar_sample"
     case guitarLead = "guitar_lead"
+    case guitarLeadMic = "guitar_lead_mic"
+    case guitarLeadIR = "guitar_lead_ir"
+    case guitarLeadDI = "guitar_lead_di"
+    case guitarLeadSample = "guitar_lead_sample"
     case vocalLead = "vocal_lead"
     case vocalBV = "vocal_bv"
     case keys
+    case piano
+    case harp
     case synth
+    case violin
+    case viola
+    case cello
+    case stringSection = "string_section"
+    case stringSample = "string_sample"
+    case stringEnsemble = "string_ensemble"
+    case horn
+    case trumpet
+    case trombone
+    case tuba
+    case brassSection = "brass_section"
+    case flute
+    case clarinet
+    case oboe
+    case bassoon
+    case woodwindSection = "woodwind_section"
+    case timpani
+    case orchestralPercussion = "orchestral_percussion"
+    case malletPercussion = "mallet_percussion"
+    case unknown
+
+    var id: String { rawValue }
+}
+
+nonisolated enum InstrumentFamily: String, CaseIterable, Codable, Hashable, Identifiable {
+    case drums
+    case cymbals
+    case bass
+    case guitars
+    case vocals
+    case keys
+    case synths
+    case strings
+    case brass
+    case woodwinds
+    case orchestralPercussion = "orchestral_percussion"
+    case fx
+    case unknown
+
+    var id: String { rawValue }
+}
+
+nonisolated enum SourceType: String, CaseIterable, Codable, Hashable, Identifiable {
+    case acoustic
+    case electric
+    case di
+    case amp
+    case mic
+    case ir
+    case sample
+    case synth
+    case parallel
+    case fx
+    case room
+    case overhead
     case unknown
 
     var id: String { rawValue }
@@ -27,12 +109,162 @@ nonisolated enum TrackType: String, CaseIterable, Codable, Hashable, Identifiabl
 nonisolated enum TrackRole: String, CaseIterable, Codable, Hashable {
     case anchor
     case support
-    case ambience
-    case parallel
+    case featured
+    case melody
+    case counterMelody = "counter_melody"
+    case pad
+    case accent
+    case reinforcement
+    case reampSource = "reamp_source"
     case fx
+    case parallel
+    case ambience
     case lead
     case background
     case unknown
+}
+
+nonisolated extension TrackRole {
+    var normalizedOutputRole: TrackRole {
+        switch self {
+        case .lead:
+            return .featured
+        case .background:
+            return .support
+        case .ambience:
+            return .pad
+        default:
+            return self
+        }
+    }
+}
+
+nonisolated enum TrackMetadata {
+    static func family(for trackType: TrackType) -> InstrumentFamily {
+        switch trackType {
+        case .kick, .kickIn, .kickOut, .kickSample,
+             .snare, .snareTop, .snareBottom, .snareSample,
+             .tom, .tomHi, .tomMid, .tomFloor, .tomSample,
+             .drumParallel:
+            return .drums
+        case .hihat, .overhead, .ride, .crash, .china:
+            return .cymbals
+        case .room:
+            return .drums
+        case .drumFX:
+            return .fx
+        case .bass, .bassDI, .bassAmp, .bassSynth:
+            return .bass
+        case .guitar, .guitarMic, .guitarIR, .guitarDI, .guitarSample,
+             .guitarLead, .guitarLeadMic, .guitarLeadIR, .guitarLeadDI, .guitarLeadSample:
+            return .guitars
+        case .vocalLead, .vocalBV:
+            return .vocals
+        case .keys, .piano, .harp:
+            return .keys
+        case .synth:
+            return .synths
+        case .violin, .viola, .cello, .orchestralBass, .stringSection, .stringSample, .stringEnsemble:
+            return .strings
+        case .horn, .trumpet, .trombone, .tuba, .brassSection:
+            return .brass
+        case .flute, .clarinet, .oboe, .bassoon, .woodwindSection:
+            return .woodwinds
+        case .timpani, .orchestralPercussion, .malletPercussion:
+            return .orchestralPercussion
+        case .unknown:
+            return .unknown
+        }
+    }
+
+    static func sourceType(for trackType: TrackType) -> SourceType {
+        switch trackType {
+        case .kick, .kickIn, .kickOut,
+             .snare, .snareTop, .snareBottom,
+             .tom, .tomHi, .tomMid, .tomFloor,
+             .hihat, .ride, .crash, .china,
+             .vocalLead, .vocalBV:
+            return .mic
+        case .kickSample, .snareSample, .tomSample, .guitarSample, .guitarLeadSample, .stringSample:
+            return .sample
+        case .overhead:
+            return .overhead
+        case .room:
+            return .room
+        case .drumParallel:
+            return .parallel
+        case .drumFX:
+            return .fx
+        case .bass, .bassDI:
+            return .di
+        case .bassAmp:
+            return .amp
+        case .bassSynth:
+            return .synth
+        case .guitarMic, .guitarLeadMic:
+            return .mic
+        case .guitar, .guitarLead:
+            return .amp
+        case .guitarIR, .guitarLeadIR:
+            return .ir
+        case .guitarDI, .guitarLeadDI:
+            return .di
+        case .keys, .piano, .harp,
+             .violin, .viola, .cello, .orchestralBass, .stringSection, .stringEnsemble,
+             .horn, .trumpet, .trombone, .tuba, .brassSection,
+             .flute, .clarinet, .oboe, .bassoon, .woodwindSection,
+             .timpani, .orchestralPercussion, .malletPercussion:
+            return .acoustic
+        case .synth:
+            return .synth
+        case .unknown:
+            return .unknown
+        }
+    }
+
+    static func role(for trackType: TrackType) -> TrackRole {
+        switch trackType {
+        case .kick, .kickIn, .kickOut,
+             .snare, .snareTop,
+             .bass, .bassDI, .bassAmp, .bassSynth:
+            return .anchor
+        case .kickSample, .snareSample, .tomSample:
+            return .reinforcement
+        case .snareBottom:
+            return .support
+        case .tom, .tomHi, .tomMid, .tomFloor,
+             .ride, .crash, .china, .timpani, .orchestralPercussion, .malletPercussion:
+            return .accent
+        case .hihat, .overhead:
+            return .support
+        case .room:
+            return .pad
+        case .drumParallel:
+            return .parallel
+        case .drumFX:
+            return .fx
+        case .guitarDI, .guitarLeadDI:
+            return .reampSource
+        case .guitar, .guitarMic, .guitarIR, .guitarSample:
+            return .support
+        case .guitarLead, .guitarLeadMic, .guitarLeadIR, .guitarLeadSample:
+            return .melody
+        case .vocalLead:
+            return .featured
+        case .vocalBV:
+            return .reinforcement
+        case .keys, .piano, .harp, .stringSection, .stringEnsemble, .brassSection, .woodwindSection, .orchestralBass:
+            return .support
+        case .synth:
+            return .pad
+        case .violin, .viola, .cello, .horn, .trumpet, .trombone, .tuba, .flute, .clarinet, .oboe, .bassoon:
+            return .melody
+        case .stringSample:
+            return .reinforcement
+        case .unknown:
+            return .unknown
+        }
+    }
 }
 
 nonisolated enum GroupName: String, CaseIterable, Codable, Hashable, Identifiable {
@@ -40,6 +272,10 @@ nonisolated enum GroupName: String, CaseIterable, Codable, Hashable, Identifiabl
     case bass = "Bass"
     case guitars = "Guitars"
     case keysSynths = "Keys / Synths"
+    case strings = "Strings"
+    case brass = "Brass"
+    case woodwinds = "Woodwinds"
+    case orchestralPercussion = "Orchestral Percussion"
     case leadVocals = "Lead Vocals"
     case backgroundVocals = "Background Vocals"
     case unknown = "Unknown"
@@ -209,15 +445,78 @@ nonisolated struct GainRecommendation: Codable, Equatable, Hashable {
     var finalGainDB: Double
     var warnings: [String]
     var confidence: ConfidenceLevel
+
+    var targetRange: TargetRange { finalTargetRange }
+    var genreAdjustedTarget: TargetRange { genreAdjustedTargetRange }
+    var rawGainRecommendation: Double { rawGainDB }
+    var cappedGainRecommendation: Double { cappedGainDB }
+    var finalGainRecommendation: Double { finalGainDB }
 }
 
 nonisolated struct AnalyzedTrack: Codable, Equatable {
     var name: String
     var trackType: TrackType
+    var instrumentType: TrackType
+    var family: InstrumentFamily
+    var sourceType: SourceType
     var role: TrackRole
     var source: SourceMetadata
     var metrics: TrackMetrics
     var recommendation: GainRecommendation
+
+    enum CodingKeys: String, CodingKey {
+        case name
+        case trackType
+        case instrumentType
+        case family
+        case sourceType
+        case role
+        case source
+        case metrics
+        case recommendation
+    }
+
+    init(
+        name: String,
+        trackType: TrackType,
+        instrumentType: TrackType? = nil,
+        family: InstrumentFamily? = nil,
+        sourceType: SourceType? = nil,
+        role: TrackRole? = nil,
+        source: SourceMetadata,
+        metrics: TrackMetrics,
+        recommendation: GainRecommendation
+    ) {
+        let resolvedInstrumentType = instrumentType ?? trackType
+        self.name = name
+        self.trackType = trackType
+        self.instrumentType = resolvedInstrumentType
+        self.family = family ?? TrackMetadata.family(for: resolvedInstrumentType)
+        self.sourceType = sourceType ?? TrackMetadata.sourceType(for: resolvedInstrumentType)
+        self.role = (role ?? TrackMetadata.role(for: resolvedInstrumentType)).normalizedOutputRole
+        self.source = source
+        self.metrics = metrics
+        self.recommendation = recommendation
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let trackType = try container.decodeIfPresent(TrackType.self, forKey: .trackType)
+            ?? container.decodeIfPresent(TrackType.self, forKey: .instrumentType)
+            ?? .unknown
+        let instrumentType = try container.decodeIfPresent(TrackType.self, forKey: .instrumentType) ?? trackType
+        self.init(
+            name: try container.decode(String.self, forKey: .name),
+            trackType: trackType,
+            instrumentType: instrumentType,
+            family: try container.decodeIfPresent(InstrumentFamily.self, forKey: .family),
+            sourceType: try container.decodeIfPresent(SourceType.self, forKey: .sourceType),
+            role: try container.decodeIfPresent(TrackRole.self, forKey: .role),
+            source: try container.decode(SourceMetadata.self, forKey: .source),
+            metrics: try container.decode(TrackMetrics.self, forKey: .metrics),
+            recommendation: try container.decode(GainRecommendation.self, forKey: .recommendation)
+        )
+    }
 }
 
 nonisolated struct GroupResult: Codable, Equatable, Hashable {
@@ -647,15 +946,19 @@ nonisolated struct MixAssistantAnalysisCoordinator {
 nonisolated struct MixAssistantReportExporter {
     func csvReport(for result: AnalysisResult) -> String {
         var rows = [[
-            "Name", "Type", "Role", "Group", "LUFS", "Full LUFS", "Active LUFS", "RMS dBFS", "Peak dBFS",
-            "True Peak dBFS", "Final Gain dB", "Confidence", "Warnings"
+            "Name", "Instrument Type", "Family", "Source Type", "Role", "Group", "LUFS", "Full LUFS",
+            "Active LUFS", "RMS dBFS", "Peak dBFS", "True Peak dBFS", "Target Lower LUFS",
+            "Target Upper LUFS", "Genre Target Lower LUFS", "Genre Target Upper LUFS", "Raw Gain dB",
+            "Capped Gain dB", "Final Gain dB", "Confidence", "Warnings"
         ].joined(separator: ",")]
 
         for track in result.tracks {
             let group = MixAssistantProfiles.groupName(for: track.trackType).rawValue
             rows.append([
                 csv(track.name),
-                csv(track.trackType.rawValue),
+                csv(track.instrumentType.rawValue),
+                csv(track.family.rawValue),
+                csv(track.sourceType.rawValue),
                 csv(track.role.rawValue),
                 csv(group),
                 csv(format(track.metrics.lufs)),
@@ -664,6 +967,12 @@ nonisolated struct MixAssistantReportExporter {
                 csv(format(track.metrics.rmsDBFS)),
                 csv(format(track.metrics.peakDBFS)),
                 csv(format(track.metrics.truePeakDBFS)),
+                csv(format(track.recommendation.finalTargetRange.lower)),
+                csv(format(track.recommendation.finalTargetRange.upper)),
+                csv(format(track.recommendation.genreAdjustedTargetRange.lower)),
+                csv(format(track.recommendation.genreAdjustedTargetRange.upper)),
+                csv(format(track.recommendation.rawGainDB)),
+                csv(format(track.recommendation.cappedGainDB)),
                 csv(format(track.recommendation.finalGainDB)),
                 csv(track.recommendation.confidence.rawValue),
                 csv(track.recommendation.warnings.joined(separator: "; "))
@@ -683,9 +992,11 @@ nonisolated struct MixAssistantReportExporter {
         ]
 
         for track in result.tracks {
-            lines.append("\(track.name) [\(track.trackType.rawValue)]")
+            lines.append("\(track.name) [\(track.instrumentType.rawValue)]")
+            lines.append("  Family: \(track.family.rawValue); Source: \(track.sourceType.rawValue); Role: \(track.role.rawValue)")
             lines.append("  LUFS: \(format(track.metrics.lufs)); Peak: \(format(track.metrics.peakDBFS)); True Peak: \(format(track.metrics.truePeakDBFS))")
-            lines.append("  Gain: \(format(track.recommendation.finalGainDB)) dB; Confidence: \(track.recommendation.confidence.rawValue)")
+            lines.append("  Target: \(format(track.recommendation.finalTargetRange.lower)) to \(format(track.recommendation.finalTargetRange.upper)) LUFS; Genre target: \(format(track.recommendation.genreAdjustedTargetRange.lower)) to \(format(track.recommendation.genreAdjustedTargetRange.upper)) LUFS")
+            lines.append("  Gain: raw \(format(track.recommendation.rawGainDB)) dB; capped \(format(track.recommendation.cappedGainDB)) dB; final \(format(track.recommendation.finalGainDB)) dB; Confidence: \(track.recommendation.confidence.rawValue)")
             if !track.recommendation.warnings.isEmpty {
                 lines.append("  Warnings: \(track.recommendation.warnings.joined(separator: "; "))")
             }

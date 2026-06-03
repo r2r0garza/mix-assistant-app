@@ -6,16 +6,59 @@ struct MixAssistantDomainTests {
         let rawValues = TrackType.allCases.map(\.rawValue)
 
         #expect(rawValues == [
-            "kick", "snare", "tom", "hihat", "overhead", "room", "drum_parallel", "drum_fx",
-            "bass", "guitar", "guitar_lead", "vocal_lead", "vocal_bv", "keys", "synth", "unknown",
+            "kick", "kick_in", "kick_out", "kick_sample",
+            "snare", "snare_top", "snare_bottom", "snare_sample",
+            "tom", "tom_hi", "tom_mid", "tom_floor", "tom_sample",
+            "hihat", "overhead", "ride", "crash", "china", "room", "drum_parallel", "drum_fx",
+            "bass", "bass_di", "bass_amp", "bass_synth", "orchestral_bass",
+            "guitar", "guitar_mic", "guitar_ir", "guitar_di", "guitar_sample",
+            "guitar_lead", "guitar_lead_mic", "guitar_lead_ir", "guitar_lead_di", "guitar_lead_sample",
+            "vocal_lead", "vocal_bv", "keys", "piano", "harp", "synth",
+            "violin", "viola", "cello", "string_section", "string_sample", "string_ensemble",
+            "horn", "trumpet", "trombone", "tuba", "brass_section",
+            "flute", "clarinet", "oboe", "bassoon", "woodwind_section",
+            "timpani", "orchestral_percussion", "mallet_percussion", "unknown",
         ])
+    }
+
+    @Test func expandedRecommendationTaxonomyMatchesPhaseEight() {
+        #expect(InstrumentFamily.allCases.map(\.rawValue) == [
+            "drums", "cymbals", "bass", "guitars", "vocals", "keys", "synths", "strings",
+            "brass", "woodwinds", "orchestral_percussion", "fx", "unknown",
+        ])
+        #expect(SourceType.allCases.map(\.rawValue) == [
+            "acoustic", "electric", "di", "amp", "mic", "ir", "sample", "synth", "parallel",
+            "fx", "room", "overhead", "unknown",
+        ])
+        #expect(TrackRole.allCases.map(\.rawValue).containsAll([
+            "anchor", "support", "featured", "melody", "counter_melody", "pad", "accent",
+            "reinforcement", "reamp_source", "fx", "parallel",
+        ]))
+    }
+
+    @Test func everySupportedTrackTypeHasDefaultMetadata() {
+        for trackType in TrackType.allCases {
+            #expect(MixAssistantProfiles.family(for: trackType) == expectedFamily[trackType])
+            #expect(MixAssistantProfiles.sourceType(for: trackType) == expectedSourceType[trackType])
+            #expect(MixAssistantProfiles.role(for: trackType) == expectedRole[trackType])
+        }
     }
 
     @Test func groupsMatchReferenceMembership() {
         #expect(GroupName.allCases.map(\.rawValue) == [
-            "Drums", "Bass", "Guitars", "Keys / Synths", "Lead Vocals", "Background Vocals", "Unknown",
+            "Drums", "Bass", "Guitars", "Keys / Synths", "Strings", "Brass", "Woodwinds",
+            "Orchestral Percussion", "Lead Vocals", "Background Vocals", "Unknown",
         ])
-        #expect(MixAssistantProfiles.memberTypes(for: .drums) == [.kick, .snare, .tom, .hihat, .overhead, .room, .drumParallel, .drumFX])
+        #expect(MixAssistantProfiles.memberTypes(for: .drums).containsAll([
+            .kick, .kickIn, .kickOut, .kickSample, .snare, .snareTop, .snareBottom, .snareSample,
+            .tom, .tomHi, .tomMid, .tomFloor, .tomSample, .hihat, .overhead, .ride, .crash, .china,
+            .room, .drumParallel, .drumFX,
+        ]))
+        #expect(MixAssistantProfiles.groupName(for: .bassSynth) == .bass)
+        #expect(MixAssistantProfiles.groupName(for: .orchestralBass) == .strings)
+        #expect(MixAssistantProfiles.groupName(for: .brassSection) == .brass)
+        #expect(MixAssistantProfiles.groupName(for: .woodwindSection) == .woodwinds)
+        #expect(MixAssistantProfiles.groupName(for: .timpani) == .orchestralPercussion)
         #expect(MixAssistantProfiles.groupName(for: .guitarLead) == .guitars)
         #expect(MixAssistantProfiles.groupName(for: .vocalBV) == .backgroundVocals)
         #expect(MixAssistantProfiles.groupName(for: .unknown) == .unknown)
@@ -88,5 +131,77 @@ struct MixAssistantDomainTests {
             #expect(MixAssistantProfiles.frequencyRange(for: band) == range)
             #expect(MixAssistantProfiles.label(for: band) == label)
         }
+    }
+
+    private var expectedFamily: [TrackType: InstrumentFamily] {
+        [
+            .kick: .drums, .kickIn: .drums, .kickOut: .drums, .kickSample: .drums,
+            .snare: .drums, .snareTop: .drums, .snareBottom: .drums, .snareSample: .drums,
+            .tom: .drums, .tomHi: .drums, .tomMid: .drums, .tomFloor: .drums, .tomSample: .drums,
+            .hihat: .cymbals, .overhead: .cymbals, .ride: .cymbals, .crash: .cymbals, .china: .cymbals,
+            .room: .drums, .drumParallel: .drums, .drumFX: .fx,
+            .bass: .bass, .bassDI: .bass, .bassAmp: .bass, .bassSynth: .bass,
+            .orchestralBass: .strings,
+            .guitar: .guitars, .guitarMic: .guitars, .guitarIR: .guitars, .guitarDI: .guitars,
+            .guitarSample: .guitars, .guitarLead: .guitars, .guitarLeadMic: .guitars,
+            .guitarLeadIR: .guitars, .guitarLeadDI: .guitars, .guitarLeadSample: .guitars,
+            .vocalLead: .vocals, .vocalBV: .vocals, .keys: .keys, .piano: .keys, .harp: .keys,
+            .synth: .synths, .violin: .strings, .viola: .strings, .cello: .strings,
+            .stringSection: .strings, .stringSample: .strings, .stringEnsemble: .strings,
+            .horn: .brass, .trumpet: .brass, .trombone: .brass, .tuba: .brass, .brassSection: .brass,
+            .flute: .woodwinds, .clarinet: .woodwinds, .oboe: .woodwinds, .bassoon: .woodwinds,
+            .woodwindSection: .woodwinds, .timpani: .orchestralPercussion,
+            .orchestralPercussion: .orchestralPercussion, .malletPercussion: .orchestralPercussion,
+            .unknown: .unknown,
+        ]
+    }
+
+    private var expectedSourceType: [TrackType: SourceType] {
+        [
+            .kick: .mic, .kickIn: .mic, .kickOut: .mic, .kickSample: .sample,
+            .snare: .mic, .snareTop: .mic, .snareBottom: .mic, .snareSample: .sample,
+            .tom: .mic, .tomHi: .mic, .tomMid: .mic, .tomFloor: .mic, .tomSample: .sample,
+            .hihat: .mic, .overhead: .overhead, .ride: .mic, .crash: .mic, .china: .mic,
+            .room: .room, .drumParallel: .parallel, .drumFX: .fx,
+            .bass: .di, .bassDI: .di, .bassAmp: .amp, .bassSynth: .synth, .orchestralBass: .acoustic,
+            .guitar: .amp, .guitarMic: .mic, .guitarIR: .ir, .guitarDI: .di, .guitarSample: .sample,
+            .guitarLead: .amp, .guitarLeadMic: .mic, .guitarLeadIR: .ir, .guitarLeadDI: .di,
+            .guitarLeadSample: .sample, .vocalLead: .mic, .vocalBV: .mic,
+            .keys: .acoustic, .piano: .acoustic, .harp: .acoustic, .synth: .synth,
+            .violin: .acoustic, .viola: .acoustic, .cello: .acoustic, .stringSection: .acoustic,
+            .stringSample: .sample, .stringEnsemble: .acoustic, .horn: .acoustic,
+            .trumpet: .acoustic, .trombone: .acoustic, .tuba: .acoustic, .brassSection: .acoustic,
+            .flute: .acoustic, .clarinet: .acoustic, .oboe: .acoustic, .bassoon: .acoustic,
+            .woodwindSection: .acoustic, .timpani: .acoustic, .orchestralPercussion: .acoustic,
+            .malletPercussion: .acoustic, .unknown: .unknown,
+        ]
+    }
+
+    private var expectedRole: [TrackType: TrackRole] {
+        [
+            .kick: .anchor, .kickIn: .anchor, .kickOut: .anchor, .kickSample: .reinforcement,
+            .snare: .anchor, .snareTop: .anchor, .snareBottom: .support, .snareSample: .reinforcement,
+            .tom: .accent, .tomHi: .accent, .tomMid: .accent, .tomFloor: .accent, .tomSample: .reinforcement,
+            .hihat: .support, .overhead: .support, .ride: .accent, .crash: .accent, .china: .accent,
+            .room: .pad, .drumParallel: .parallel, .drumFX: .fx,
+            .bass: .anchor, .bassDI: .anchor, .bassAmp: .anchor, .bassSynth: .anchor,
+            .orchestralBass: .support, .guitar: .support, .guitarMic: .support, .guitarIR: .support,
+            .guitarDI: .reampSource, .guitarSample: .support, .guitarLead: .melody,
+            .guitarLeadMic: .melody, .guitarLeadIR: .melody, .guitarLeadDI: .reampSource,
+            .guitarLeadSample: .melody, .vocalLead: .featured, .vocalBV: .reinforcement,
+            .keys: .support, .piano: .support, .harp: .support, .synth: .pad,
+            .violin: .melody, .viola: .melody, .cello: .melody, .stringSection: .support,
+            .stringSample: .reinforcement, .stringEnsemble: .support, .horn: .melody,
+            .trumpet: .melody, .trombone: .melody, .tuba: .melody, .brassSection: .support,
+            .flute: .melody, .clarinet: .melody, .oboe: .melody, .bassoon: .melody,
+            .woodwindSection: .support, .timpani: .accent, .orchestralPercussion: .accent,
+            .malletPercussion: .accent, .unknown: .unknown,
+        ]
+    }
+}
+
+private extension Array where Element: Equatable {
+    func containsAll(_ values: [Element]) -> Bool {
+        values.allSatisfy { contains($0) }
     }
 }

@@ -18,13 +18,16 @@ nonisolated struct RecommendationEngine {
     }
 
     static func detectTrackType(fileName: String) -> TrackType {
-        let stem = URL(fileURLWithPath: fileName).deletingPathExtension().lastPathComponent
-            .lowercased()
-            .replacingOccurrences(of: "-", with: "_")
-            .replacingOccurrences(of: " ", with: "_")
+        let stem = normalizedClassificationStem(URL(fileURLWithPath: fileName).deletingPathExtension().lastPathComponent)
+        let tokenizedStem = "_\(stem)_"
+        let stemTokens = stem.split(separator: "_").map(String.init)
 
         for (trackType, keywords) in trackRules {
-            if keywords.contains(where: { stem.contains($0.replacingOccurrences(of: "-", with: "_")) }) {
+            if keywords.contains(where: { keyword in
+                let normalizedKeyword = normalizedClassificationStem(keyword)
+                return tokenizedStem.contains("_\(normalizedKeyword)_")
+                    || stemTokens.contains { tokenMatches(token: $0, keyword: normalizedKeyword) }
+            }) {
                 return trackType
             }
         }
@@ -33,7 +36,7 @@ nonisolated struct RecommendationEngine {
 
     func analyzeTrack(name: String, source: SourceMetadata, metrics: TrackMetrics, overrideType: TrackType? = nil) -> AnalyzedTrack {
         let trackType = overrideType ?? detectTrackType(fileName: name)
-        let warnings = analysisWarnings(trackType: trackType, metrics: metrics)
+        let warnings = analysisWarnings(name: name, trackType: trackType, metrics: metrics)
         return AnalyzedTrack(
             name: name,
             trackType: trackType,
@@ -93,8 +96,25 @@ nonisolated struct RecommendationEngine {
 
     func finalizeTrackRecommendations(_ tracks: [AnalyzedTrack]) -> [AnalyzedTrack] {
         let leadAnchor = medianAdjustedLevel(for: tracks, types: [.vocalLead])
-        let drumAnchor = medianAdjustedLevel(for: tracks, types: [.kick, .snare])
+        let primaryMelodyAnchor = leadAnchor ?? medianAdjustedLevel(for: tracks, types: [.guitarLead, .guitarLeadMic, .guitarLeadIR])
+        let drumAnchor = medianAdjustedLevel(for: tracks, types: [.kick, .kickIn, .kickOut, .snare, .snareTop])
+        let kickAnchor = medianAdjustedLevel(for: tracks, types: [.kick, .kickIn, .kickOut])
+        let snareAnchor = medianAdjustedLevel(for: tracks, types: [.snare, .snareTop])
+        let snareTopAnchor = medianAdjustedLevel(for: tracks, types: [.snareTop, .snare])
+        let tomAnchor = medianAdjustedLevel(for: tracks, types: [.tom, .tomHi, .tomMid, .tomFloor])
+        let audibleGuitarAnchor = medianAdjustedLevel(for: tracks, types: [.guitar, .guitarMic, .guitarIR])
+        let audibleLeadGuitarAnchor = medianAdjustedLevel(for: tracks, types: [.guitarLead, .guitarLeadMic, .guitarLeadIR])
         let relationship = profile.relationshipPriorities
+        let types = Set(tracks.map(\.trackType))
+        let hasLeadVocal = types.contains(.vocalLead)
+        let hasKick = !types.isDisjoint(with: [.kick, .kickIn, .kickOut])
+        let hasBass = !types.isDisjoint(with: [.bass, .bassDI, .bassAmp, .bassSynth])
+        let hasOverheads = types.contains(.overhead)
+        let hasBassDIAndAmp = types.contains(.bassDI) && types.contains(.bassAmp)
+        let hasGuitarDI = !types.isDisjoint(with: [.guitarDI, .guitarLeadDI])
+        let hasGuitarMicOrIR = !types.isDisjoint(with: [.guitarMic, .guitarIR, .guitarLeadMic, .guitarLeadIR])
+        let hasGuitarMicAndIR = !types.isDisjoint(with: [.guitarMic, .guitarLeadMic]) && !types.isDisjoint(with: [.guitarIR, .guitarLeadIR])
+        let hasLiveStrings = !types.isDisjoint(with: [.violin, .viola, .cello, .stringSection, .stringEnsemble])
 
         return tracks.map { track in
             var finalized = track
@@ -106,44 +126,216 @@ nonisolated struct RecommendationEngine {
             }
 
             var finalGain = track.recommendation.finalGainDB
-            let adjusted = lufs + finalGain
+
+            func applyRelationshipCap(maxLevel: Double, warning: String, track: inout AnalyzedTrack) {
+                let adjusted = lufs + finalGain
+                guard adjusted > maxLevel else { return }
+                appendWarning(warning, to: &track)
+                finalGain += maxLevel - adjusted
+            }
+
+            func adjustedBeforeRelationshipCaps(_ track: AnalyzedTrack) -> Double? {
+                guard let trackLUFS = finite(track.metrics.lufs) else { return nil }
+                return trackLUFS + track.recommendation.finalGainDB
+            }
+
+            func addContextWarning(_ warning: String) {
+                appendWarning(warning, to: &finalized)
+            }
+
             switch track.trackType {
             case .vocalBV where leadAnchor != nil:
-                finalGain = relationshipCappedGain(
-                    currentGain: finalGain,
-                    adjustedLevel: adjusted,
+                applyRelationshipCap(
                     maxLevel: leadAnchor! - (relationship["bv_below_lead"] ?? 6.0),
                     warning: "Backing vocal kept below lead vocal.",
                     track: &finalized
                 )
             case .overhead where drumAnchor != nil, .room where drumAnchor != nil:
                 let key = track.trackType == .overhead ? "overhead_below_drums" : "room_below_drums"
-                finalGain = relationshipCappedGain(
-                    currentGain: finalGain,
-                    adjustedLevel: adjusted,
+                applyRelationshipCap(
                     maxLevel: drumAnchor! - (relationship[key] ?? 6.0),
                     warning: "Drum ambience kept below kick/snare anchors.",
                     track: &finalized
                 )
             case .hihat where drumAnchor != nil:
-                finalGain = relationshipCappedGain(
-                    currentGain: finalGain,
-                    adjustedLevel: adjusted,
+                applyRelationshipCap(
                     maxLevel: drumAnchor! - (relationship["hihat_below_drums"] ?? 10.0),
                     warning: "Hi-hat kept below drum anchors.",
                     track: &finalized
                 )
-            case .guitar where leadAnchor != nil, .guitarLead where leadAnchor != nil:
-                let key = track.trackType == .guitar ? "guitar_below_lead" : "lead_guitar_below_lead"
-                finalGain = relationshipCappedGain(
-                    currentGain: finalGain,
-                    adjustedLevel: adjusted,
-                    maxLevel: leadAnchor! - (relationship[key] ?? 3.0),
+            case .ride where drumAnchor != nil, .crash where drumAnchor != nil, .china where drumAnchor != nil:
+                if track.role != .featured {
+                    applyRelationshipCap(
+                        maxLevel: drumAnchor! - (relationship["sparse_accent_below_drums"] ?? 12.0),
+                        warning: "Sparse cymbal accent kept below drum anchors.",
+                        track: &finalized
+                    )
+                }
+            case .guitar where leadAnchor != nil, .guitarMic where leadAnchor != nil, .guitarIR where leadAnchor != nil:
+                applyRelationshipCap(
+                    maxLevel: leadAnchor! - (relationship["guitar_below_lead"] ?? 3.0),
+                    warning: "Guitar kept below lead vocal context.",
+                    track: &finalized
+                )
+            case .guitarLead where leadAnchor != nil, .guitarLeadMic where leadAnchor != nil, .guitarLeadIR where leadAnchor != nil:
+                applyRelationshipCap(
+                    maxLevel: leadAnchor! - (relationship["lead_guitar_below_lead"] ?? 1.0),
                     warning: "Guitar kept below lead vocal context.",
                     track: &finalized
                 )
             default:
                 break
+            }
+
+            switch track.trackType {
+            case .snareBottom where snareTopAnchor != nil:
+                applyRelationshipCap(
+                    maxLevel: snareTopAnchor! - (relationship["snare_bottom_below_top"] ?? 8.0),
+                    warning: "Snare bottom kept below snare top.",
+                    track: &finalized
+                )
+            case .kickSample where kickAnchor != nil:
+                applyRelationshipCap(
+                    maxLevel: kickAnchor! - (relationship["sample_below_primary"] ?? 4.0),
+                    warning: "Kick sample kept below acoustic kick source.",
+                    track: &finalized
+                )
+            case .snareSample where snareAnchor != nil:
+                applyRelationshipCap(
+                    maxLevel: snareAnchor! - (relationship["sample_below_primary"] ?? 4.0),
+                    warning: "Snare sample kept below acoustic snare source.",
+                    track: &finalized
+                )
+            case .tomSample where tomAnchor != nil:
+                applyRelationshipCap(
+                    maxLevel: tomAnchor! - (relationship["sample_below_primary"] ?? 4.0),
+                    warning: "Tom sample kept below acoustic tom source.",
+                    track: &finalized
+                )
+            case .guitarDI where audibleGuitarAnchor != nil:
+                applyRelationshipCap(
+                    maxLevel: audibleGuitarAnchor! - (relationship["guitar_di_below_audible_source"] ?? 12.0),
+                    warning: "Guitar DI kept below audible mic/IR source.",
+                    track: &finalized
+                )
+            case .guitarLeadDI where audibleLeadGuitarAnchor != nil:
+                applyRelationshipCap(
+                    maxLevel: audibleLeadGuitarAnchor! - (relationship["guitar_di_below_audible_source"] ?? 12.0),
+                    warning: "Lead guitar DI kept below audible mic/IR source.",
+                    track: &finalized
+                )
+            default:
+                break
+            }
+
+            if let primaryMelodyAnchor, [.violin, .viola, .cello, .horn, .trumpet, .trombone, .tuba, .flute, .clarinet, .oboe, .bassoon].contains(track.trackType), track.role != .featured {
+                applyRelationshipCap(
+                    maxLevel: primaryMelodyAnchor - (relationship["counter_melody_below_lead"] ?? 3.0),
+                    warning: "Counter-melody kept below primary melody.",
+                    track: &finalized
+                )
+            }
+
+            if let leadAnchor, [.stringSection, .stringEnsemble, .stringSample, .brassSection, .woodwindSection, .orchestralBass].contains(track.trackType), track.role != .featured {
+                applyRelationshipCap(
+                    maxLevel: leadAnchor - (relationship["orchestral_support_below_lead"] ?? 5.0),
+                    warning: "Orchestral support kept below lead vocal context.",
+                    track: &finalized
+                )
+            }
+
+            switch track.trackType {
+            case .snareBottom where types.contains(.snareTop) || types.contains(.snare):
+                addContextWarning("Snare bottom should support snare top, not replace it.")
+                if let snareTopAnchor, let bottomLevel = adjustedBeforeRelationshipCaps(track), bottomLevel > snareTopAnchor {
+                    addContextWarning("Snare bottom is louder than snare top; check phase/polarity and balance.")
+                }
+            case .kickSample where kickAnchor != nil:
+                if let kickAnchor, let sampleLevel = adjustedBeforeRelationshipCaps(track), sampleLevel > kickAnchor {
+                    addContextWarning("Kick sample is louder than the acoustic kick source.")
+                }
+                addContextWarning("Sample reinforcement may dominate the original drum source.")
+            case .snareSample where snareAnchor != nil:
+                if let snareAnchor, let sampleLevel = adjustedBeforeRelationshipCaps(track), sampleLevel > snareAnchor {
+                    addContextWarning("Snare sample is louder than the acoustic snare source.")
+                }
+                addContextWarning("Sample reinforcement may dominate the original drum source.")
+            case .tomSample where tomAnchor != nil:
+                if let tomAnchor, let sampleLevel = adjustedBeforeRelationshipCaps(track), sampleLevel > tomAnchor {
+                    addContextWarning("Tom sample is louder than the acoustic tom source.")
+                }
+                addContextWarning("Sample reinforcement may dominate the original drum source.")
+            case .hihat where hasOverheads || drumAnchor != nil,
+                 .ride where hasOverheads || drumAnchor != nil,
+                 .crash where hasOverheads || drumAnchor != nil,
+                 .china where hasOverheads || drumAnchor != nil:
+                if let drumAnchor, let cymbalLevel = adjustedBeforeRelationshipCaps(track), cymbalLevel > drumAnchor - 3.0 {
+                    addContextWarning("Close cymbal mic may be too loud relative to overheads/kick/snare.")
+                }
+            case .bassDI where hasBassDIAndAmp,
+                 .bassAmp where hasBassDIAndAmp:
+                addContextWarning("Bass DI and bass amp both detected; evaluate combined bass balance.")
+            case .bassSynth where hasKick || hasBass:
+                addContextWarning("Bass synth may conflict with kick/sub low end.")
+            case .guitarDI, .guitarLeadDI:
+                if hasGuitarMicOrIR {
+                    addContextWarning("Guitar DI and guitar mic/IR both detected; avoid double-counting.")
+                }
+            case .guitarMic, .guitarIR, .guitarLeadMic, .guitarLeadIR:
+                if hasGuitarDI {
+                    addContextWarning("Guitar DI and guitar mic/IR both detected; avoid double-counting.")
+                }
+                if hasGuitarMicAndIR {
+                    addContextWarning("Guitar IR and guitar mic may represent alternate tones; check overlap/duplicates.")
+                }
+            case .guitarLead where hasLeadVocal,
+                 .guitarLeadSample where hasLeadVocal:
+                addContextWarning("Lead guitar may mask lead vocal if both are active.")
+            case .violin where hasLeadVocal,
+                 .viola where hasLeadVocal,
+                 .stringSection where hasLeadVocal,
+                 .stringEnsemble where hasLeadVocal,
+                 .horn where hasLeadVocal,
+                 .brassSection where hasLeadVocal:
+                addContextWarning("Upper strings/brass may mask lead vocal if too forward.")
+            case .cello where hasBass || hasKick,
+                 .orchestralBass where hasBass || hasKick:
+                addContextWarning("Low strings may conflict with bass/kick.")
+            case .stringSample where hasLiveStrings:
+                addContextWarning("String sample may dominate live strings if over-boosted.")
+            case .trumpet where hasLeadVocal:
+                addContextWarning("Trumpets may mask lead vocal.")
+            case .tuba where hasBass || hasKick:
+                addContextWarning("Tuba may conflict with bass guitar or kick.")
+            case .flute where hasLeadVocal,
+                 .clarinet where hasLeadVocal,
+                 .oboe where hasLeadVocal,
+                 .woodwindSection where hasLeadVocal:
+                addContextWarning("Woodwind may mask lead vocal if too forward.")
+            case .bassoon where hasBass || hasKick:
+                addContextWarning("Bassoon may conflict with low-mid instruments.")
+            case .piano where hasBass || hasKick:
+                addContextWarning("Piano low end may conflict with bass/kick.")
+            case .piano where hasLeadVocal:
+                addContextWarning("Bright piano may mask lead vocal.")
+            case .timpani where hasKick || hasBass:
+                addContextWarning("Timpani may conflict with kick/bass low end.")
+            default:
+                break
+            }
+
+            if track.trackType == .piano, hasLeadVocal {
+                addContextWarning("Bright piano may mask lead vocal.")
+            }
+            if [.guitarLeadMic, .guitarLeadIR].contains(track.trackType), hasLeadVocal {
+                addContextWarning("Lead guitar may mask lead vocal if both are active.")
+            }
+            if track.trackType == .trumpet, hasLeadVocal {
+                addContextWarning("Upper strings/brass may mask lead vocal if too forward.")
+                addContextWarning("Trumpets may mask lead vocal.")
+            }
+            if track.trackType == .bassoon, hasLeadVocal {
+                addContextWarning("Woodwind may mask lead vocal if too forward.")
             }
 
             finalized.recommendation.finalGainDB = finalGain
@@ -230,16 +422,18 @@ nonisolated struct RecommendationEngine {
 
         switch groupName {
         case .drums:
-            let anchors = levels([.kick, .snare])
+            let anchors = levels([.kick, .kickIn, .kickOut, .snare, .snareTop])
             guard let anchor = median(anchors) else {
                 return ("WARN", ["Drum bus has no kick/snare anchor."])
             }
             let checks: [([TrackType], Double, String)] = [
                 ([.overhead], anchor - max(3.0, (relationship["overhead_below_drums"] ?? 6.0) - 2.0), "Overheads are too loud relative to kick/snare."),
                 ([.hihat], anchor - max(6.0, (relationship["hihat_below_drums"] ?? 10.0) - 2.0), "Hi-hat is too loud relative to drum anchors."),
+                ([.ride, .crash, .china], anchor - 8.0, "Sparse cymbal accents are too loud relative to drum anchors."),
                 ([.room], anchor - max(4.0, (relationship["room_below_drums"] ?? 8.0) - 2.0), "Room/ambience is too loud relative to close mics."),
                 ([.drumParallel], anchor - 3.0, "Parallel drum compression is too loud relative to close mics."),
                 ([.drumFX], anchor - 10.0, "Drum verb/FX is too loud relative to close mics."),
+                ([.kickSample, .snareBottom, .snareSample, .tomSample], anchor - 3.0, "Drum support or reinforcement layers are too loud relative to acoustic anchors."),
             ]
             for (types, ceiling, message) in checks where levels(types).contains(where: { $0 > ceiling }) {
                 status = "FAIL"
@@ -253,7 +447,7 @@ nonisolated struct RecommendationEngine {
                 warnings.append("Backing vocals are close to or louder than lead vocals.")
             }
         case .guitars:
-            let guitarLevels = levels([.guitar, .guitarLead])
+            let guitarLevels = levels([.guitar, .guitarMic, .guitarIR, .guitarLead, .guitarLeadMic, .guitarLeadIR])
             let leadLevels = (allByType[.vocalLead] ?? []).compactMap(adjustedLevel)
             if let lead = median(leadLevels), !guitarLevels.isEmpty, mean(guitarLevels) > lead - (relationship["guitar_below_lead"] ?? 3.0) + 5.0 {
                 status = "FAIL"
@@ -263,11 +457,25 @@ nonisolated struct RecommendationEngine {
                 warnings.append("Guitar group is hot; verify it supports the vocal/drums before bus gain.")
             }
         case .bass:
-            let bassLevels = levels([.bass])
-            let kickLevels = (allByType[.kick] ?? []).compactMap(adjustedLevel)
+            let bassLevels = levels([.bass, .bassDI, .bassAmp, .bassSynth])
+            let kickLevels = [.kick, .kickIn, .kickOut].flatMap { allByType[$0] ?? [] }.compactMap(adjustedLevel)
             if let kick = median(kickLevels), !bassLevels.isEmpty, bassLevels.max()! > kick + 4.0 {
                 status = "WARN"
                 warnings.append("Bass is strong relative to kick; do not boost bass bus blindly.")
+            }
+        case .strings, .brass, .woodwinds:
+            let leadLevels = (allByType[.vocalLead] ?? []).compactMap(adjustedLevel)
+            let supportLevels = members.compactMap(adjustedLevel)
+            if let lead = median(leadLevels), !supportLevels.isEmpty, supportLevels.max()! > lead - 2.0 {
+                status = "WARN"
+                warnings.append("\(groupName.rawValue) are close to the lead vocal; verify the arrangement before bus gain.")
+            }
+        case .orchestralPercussion:
+            let kickLevels = [.kick, .kickIn, .kickOut].flatMap { allByType[$0] ?? [] }.compactMap(adjustedLevel)
+            let percLevels = members.compactMap(adjustedLevel)
+            if let kick = median(kickLevels), !percLevels.isEmpty, percLevels.max()! > kick + 2.0 {
+                status = "WARN"
+                warnings.append("Orchestral percussion is strong relative to kick; do not boost the bus blindly.")
             }
         default:
             break
@@ -330,11 +538,15 @@ nonisolated struct RecommendationEngine {
         return results
     }
 
-    private func analysisWarnings(trackType: TrackType, metrics: TrackMetrics) -> [String] {
+    private func analysisWarnings(name: String, trackType: TrackType, metrics: TrackMetrics) -> [String] {
         var warnings: [String] = []
         if trackType == .unknown {
             warnings.append("Instrument classification is unknown.")
         }
+        if trackType == .bass, Self.hasAmbiguousBassClassification(name) {
+            warnings.append("Ambiguous bass classification; verify bass guitar vs orchestral bass.")
+        }
+        warnings.append(contentsOf: Self.typeWarnings[trackType] ?? [])
         if metrics.activeRegion?.isReliable == false {
             warnings.append("Active-region analysis may be unreliable.")
         }
@@ -350,6 +562,11 @@ nonisolated struct RecommendationEngine {
             warnings.append(String(format: "Peak is already above %.0f dBFS.", profile.warningThresholds.hotPeakDBFS))
         }
         return warnings
+    }
+
+    private func appendWarning(_ warning: String, to track: inout AnalyzedTrack) {
+        guard !track.recommendation.warnings.contains(warning) else { return }
+        track.recommendation.warnings.append(warning)
     }
 
     private func trackConfidence(warnings: [String], trackType: TrackType? = nil) -> ConfidenceLevel {
@@ -379,12 +596,6 @@ nonisolated struct RecommendationEngine {
     private func adjustedLevel(_ track: AnalyzedTrack) -> Double? {
         guard let lufs = finite(track.metrics.lufs) else { return nil }
         return lufs + track.recommendation.finalGainDB
-    }
-
-    private func relationshipCappedGain(currentGain: Double, adjustedLevel: Double, maxLevel: Double, warning: String, track: inout AnalyzedTrack) -> Double {
-        guard adjustedLevel > maxLevel else { return currentGain }
-        track.recommendation.warnings.append(warning)
-        return currentGain + maxLevel - adjustedLevel
     }
 
     private func bandEnergy(_ spectrum: [Double], band: SpectralBand) -> Double {
@@ -474,6 +685,42 @@ nonisolated private func roundFrequency(_ hz: Double) -> Int {
     return Int((hz / 100).rounded() * 100)
 }
 
+nonisolated private func normalizedClassificationStem(_ value: String) -> String {
+    var scalars: [UnicodeScalar] = []
+    var previousWasLowercaseOrDigit = false
+
+    for scalar in value.unicodeScalars {
+        let isUppercase = scalar.value >= 65 && scalar.value <= 90
+        let isLowercase = scalar.value >= 97 && scalar.value <= 122
+        let isDigit = scalar.value >= 48 && scalar.value <= 57
+
+        if isUppercase, previousWasLowercaseOrDigit, scalars.last != "_" {
+            scalars.append("_")
+        }
+
+        if isUppercase {
+            scalars.append(UnicodeScalar(scalar.value + 32)!)
+        } else if isLowercase || isDigit {
+            scalars.append(scalar)
+        } else if scalars.last != "_" {
+            scalars.append("_")
+        }
+
+        previousWasLowercaseOrDigit = isLowercase || isDigit
+    }
+
+    let normalized = String(String.UnicodeScalarView(scalars))
+        .split(separator: "_")
+        .joined(separator: "_")
+    return normalized
+}
+
+nonisolated private func tokenMatches(token: String, keyword: String) -> Bool {
+    guard keyword.count >= 3, token.hasPrefix(keyword) else { return false }
+    let suffix = token.dropFirst(keyword.count)
+    return !suffix.isEmpty && suffix.allSatisfy { $0.isNumber }
+}
+
 nonisolated private struct SuggestionKey: Hashable {
     var typeA: TrackType
     var typeB: TrackType
@@ -483,21 +730,89 @@ nonisolated private struct SuggestionKey: Hashable {
 nonisolated private extension RecommendationEngine {
     static let confidenceLevels: [ConfidenceLevel] = [.low, .medium, .high]
 
+    static let typeWarnings: [TrackType: [String]] = [
+        .ride: ["Ride is rhythmically important but should not dominate the drum image."],
+        .crash: ["Sparse cymbal accent detected; avoiding aggressive normalization."],
+        .china: [
+            "Sparse cymbal accent detected; avoiding aggressive normalization.",
+            "China cymbal can become harsh quickly; recommendation is conservative.",
+        ],
+        .guitarDI: ["Guitar DI detected; may be a reamp source and not intended for mix balance."],
+        .guitarLeadDI: ["Guitar DI detected; may be a reamp source and not intended for mix balance."],
+        .brassSection: ["Brass can dominate quickly; recommendation is conservative."],
+        .trumpet: ["Brass can dominate quickly; recommendation is conservative."],
+        .trombone: ["Brass can dominate quickly; recommendation is conservative."],
+        .tuba: ["Brass can dominate quickly; recommendation is conservative."],
+        .flute: ["Flute can become piercing."],
+        .harp: ["Harp boost should be conservative unless featured."],
+        .orchestralPercussion: ["Sparse orchestral accent detected; avoiding aggressive normalization."],
+        .malletPercussion: [
+            "Sparse orchestral accent detected; avoiding aggressive normalization.",
+            "Mallet percussion may become too forward if normalized aggressively.",
+        ],
+    ]
+
     static let trackRules: [(TrackType, [String])] = [
+        (.kickSample, ["kick_sample", "kick_samp", "kick_trigger", "kick_trig", "kick_repl", "kick_replacement"]),
+        (.kickIn, ["kick_in", "kick_inside", "kick_inn", "kick_inner", "kik_in", "bd_in"]),
+        (.kickOut, ["kick_out", "kick_outside", "kick_outer", "kik_out", "bd_out"]),
         (.kick, ["kick", "kik", "bd", "bass_drum"]),
+        (.snareSample, ["snare_sample", "snare_samp", "snare_trigger", "snare_trig", "snare_repl", "snare_replacement"]),
+        (.snareTop, ["snare_top", "snare_up", "snare_upper", "snare_over", "snr_top", "snr_up", "sd_top", "sd_up", "sn_top", "sn_up"]),
+        (.snareBottom, ["snare_bottom", "snare_down", "snare_lower", "snare_under", "snare_bot", "snr_bottom", "snr_down", "snr_bot", "sd_bottom", "sd_down", "sd_bot", "sn_bottom", "sn_down"]),
         (.snare, ["snare", "snr", "sd"]),
+        (.tomSample, ["tom_sample", "tom_samp", "tom_trigger", "tom_trig", "tom_repl", "tom_replacement"]),
+        (.tomFloor, ["floor_tom", "tom_floor", "floor", "flr", "ftom", "tom_low", "low_tom"]),
+        (.tomHi, ["hi_tom", "high_tom", "tom_hi", "tom_high", "rack_tom_hi", "rack_hi"]),
+        (.tomMid, ["mid_tom", "tom_mid", "rack_tom", "rack_mid"]),
         (.tom, ["tom", "flr"]),
         (.hihat, ["hihat", "hi-hat", "hh", "chh", "ohh"]),
-        (.overhead, ["oh", "overhead", "cymbal"]),
-        (.room, ["room", "amb", "ambience"]),
+        (.ride, ["ride", "rd"]),
+        (.crash, ["crash", "cr"]),
+        (.china, ["china", "chn"]),
+        (.overhead, ["oh", "overhead", "overheads", "cymbal", "cymbals"]),
+        (.room, ["room", "rooms", "drums_room", "drum_room", "amb", "ambience"]),
         (.drumParallel, ["drums_comp", "drum_comp", "parallel", "crush", "smash"]),
         (.drumFX, ["drums_verb", "drum_verb", "drums_fx", "drum_fx", "verb", "reverb"]),
+        (.bassSynth, ["bass_synth", "synth_bass", "sub_bass", "808_bass", "bass_sub"]),
+        (.orchestralBass, ["orchestral_bass", "double_bass", "upright_bass", "contrabass", "basses", "string_bass"]),
+        (.bassDI, ["bass_di", "bass_direct", "bass_d_i", "bdi"]),
+        (.bassAmp, ["bass_amp", "bass_cab", "bass_mic", "bass_miked", "bass_amplifier"]),
         (.bass, ["bass", "bas", "di"]),
+        (.guitarLeadSample, ["lead_guitar_sample", "lead_gtr_sample", "guitar_lead_sample", "gtr_lead_sample", "lead_guitar_samp", "lead_gtr_samp"]),
+        (.guitarLeadIR, ["lead_guitar_ir", "lead_gtr_ir", "guitar_lead_ir", "gtr_lead_ir"]),
+        (.guitarLeadDI, ["lead_guitar_di", "lead_gtr_di", "guitar_lead_di", "gtr_lead_di", "lead_guitar_direct", "lead_gtr_direct"]),
+        (.guitarLeadMic, ["lead_guitar_mic", "lead_gtr_mic", "guitar_lead_mic", "gtr_lead_mic", "lead_guitar_amp", "lead_gtr_amp"]),
         (.guitarLead, ["gtr_lead", "guitar_lead", "lead_gtr", "lead_guitar"]),
-        (.guitar, ["gtr", "guitar", "git"]),
-        (.vocalBV, ["bv", "bgv", "backing", "harmony", "choir", "bvox"]),
-        (.vocalLead, ["vox", "vocal", "lead_vox", "ld_vox", "lead-vox"]),
-        (.keys, ["keys", "piano", "pno", "organ", "wurli", "rhodes", "clav"]),
+        (.guitarSample, ["guitar_sample", "gtr_sample", "guitar_samp", "gtr_samp"]),
+        (.guitarIR, ["guitar_ir", "gtr_ir"]),
+        (.guitarDI, ["guitar_di", "gtr_di", "guitar_direct", "gtr_direct"]),
+        (.guitarMic, ["guitar_mic", "gtr_mic", "guitar_amp", "gtr_amp"]),
+        (.guitar, ["gtr", "guitar", "git", "elec_gtr", "elec_guitar", "electric_gtr", "electric_guitar"]),
+        (.vocalBV, ["bv", "bgv", "backing", "backing_vox", "backing_vocal", "harmony", "choir", "bvox"]),
+        (.vocalLead, ["vox", "vocal", "lead_vox", "lead_vocal", "ld_vox", "ld_vocal", "lead-vox"]),
+        (.stringSection, ["string_section", "strings_section", "string_sec", "strings_sec"]),
+        (.stringSample, ["string_sample", "strings_sample", "string_samp", "strings_samp"]),
+        (.stringEnsemble, ["string_ensemble", "strings_ensemble", "str_ens"]),
+        (.violin, ["violin", "violins", "vln"]),
+        (.viola, ["viola", "violas", "vla"]),
+        (.cello, ["cello", "cellos", "vlc"]),
+        (.brassSection, ["brass_section", "brass_sec", "brass_ensemble", "brass"]),
+        (.horn, ["horn", "french_horn", "fr_horn"]),
+        (.trumpet, ["trumpet", "trumpets", "tpt", "trp"]),
+        (.trombone, ["trombone", "trombones", "tbn", "trb"]),
+        (.tuba, ["tuba", "tubas"]),
+        (.woodwindSection, ["woodwind_section", "woodwinds_section", "woodwind_sec", "woodwinds", "winds"]),
+        (.flute, ["flute", "flutes", "flt"]),
+        (.clarinet, ["clarinet", "clarinets", "cl", "clari"]),
+        (.oboe, ["oboe", "oboes"]),
+        (.bassoon, ["bassoon", "bassoons", "bsn"]),
+        (.piano, ["piano", "grand_piano", "upright_piano", "pno"]),
+        (.harp, ["harp"]),
+        (.timpani, ["timpani", "timp", "kettle_drum"]),
+        (.malletPercussion, ["mallet_percussion", "mallets", "marimba", "vibraphone", "vibes", "xylophone", "glockenspiel"]),
+        (.orchestralPercussion, ["orchestral_percussion", "orch_perc", "concert_percussion"]),
+        (.keys, ["keys", "organ", "wurli", "rhodes", "clav"]),
         (.synth, ["synth", "pad", "syn", "arp", "lead_syn"]),
     ]
 
@@ -506,6 +821,11 @@ nonisolated private extension RecommendationEngine {
         (.tom, .bass), (.tom, .guitar), (.bass, .guitar), (.bass, .keys), (.guitar, .vocalLead),
         (.guitar, .keys), (.vocalLead, .vocalBV), (.overhead, .vocalLead), (.overhead, .guitar),
         (.hihat, .overhead), (.hihat, .vocalLead), (.keys, .vocalLead), (.synth, .vocalLead), (.synth, .guitar),
+        (.kick, .bassDI), (.kick, .bassAmp), (.kick, .bassSynth), (.kick, .orchestralBass), (.kick, .timpani),
+        (.bass, .bassSynth), (.bassSynth, .orchestralBass), (.bassSynth, .timpani), (.bassSynth, .orchestralPercussion),
+        (.guitarMic, .vocalLead), (.guitarIR, .vocalLead), (.guitarLead, .vocalLead), (.guitarLeadMic, .vocalLead),
+        (.stringSection, .vocalLead), (.brassSection, .vocalLead), (.woodwindSection, .vocalLead),
+        (.orchestralBass, .cello), (.orchestralBass, .bassoon), (.tuba, .bassoon),
     ]
 
     static let suggestions: [SuggestionKey: String] = [
@@ -559,4 +879,10 @@ nonisolated private extension RecommendationEngine {
         .hi: "High-frequency fight. A gentle high-shelf cut on the denser instrument.",
         .air: "Both competing for air. High-shelf cut on the less important instrument above 16 kHz.",
     ]
+
+    static func hasAmbiguousBassClassification(_ fileName: String) -> Bool {
+        let stem = normalizedClassificationStem(URL(fileURLWithPath: fileName).deletingPathExtension().lastPathComponent)
+        let tokens = Set(stem.split(separator: "_").map(String.init))
+        return tokens.contains("bass") && tokens.isDisjoint(with: ["di", "direct", "amp", "cab", "mic", "miked", "synth", "sub", "808"])
+    }
 }
