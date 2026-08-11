@@ -23,6 +23,7 @@ Each phase has:
 10. [Phase 10 - Expanded Relationship And Target Rules](phase-10-expanded-relationship-and-target-rules.md)
 11. [Phase 11 - Expanded Warnings And Parity](phase-11-expanded-warnings-and-parity.md)
 12. [Phase 12 - Persistent Library Storage](phase-12-persistent-library-storage.md)
+13. [Phase 13 - Additional Tom And Kick Sub Classification](phase-13-additional-tom-and-kick-sub-classification.md)
 
 ## Working Rule
 

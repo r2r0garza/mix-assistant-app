@@ -16,6 +16,7 @@ struct RecommendationEngineTests {
             ("kick in.wav", .kickIn),
             ("kick out.wav", .kickOut),
             ("kick sample.wav", .kickSample),
+            ("kick sub.wav", .kickSub),
             ("snare top.wav", .snareTop),
             ("snare bottom.wav", .snareBottom),
             ("snare sample.wav", .snareSample),
@@ -72,8 +73,8 @@ struct RecommendationEngineTests {
             ("KickSample.wav", .kickSample),
             ("SnareUp.wav", .snareTop),
             ("SnareDown.wav", .snareBottom),
-            ("Tom1.wav", .tom),
-            ("Tom2.wav", .tom),
+            ("Tom1.wav", .tomHi),
+            ("Tom2.wav", .tomMid),
             ("Tom3.wav", .tom),
             ("Tom4.wav", .tom),
             ("Overheads.wav", .overhead),
@@ -102,6 +103,67 @@ struct RecommendationEngineTests {
         #expect(RecommendationEngine.detectTrackType(fileName: "contrabass.wav") == .orchestralBass)
         #expect(RecommendationEngine.detectTrackType(fileName: "sub bass.wav") == .bassSynth)
         #expect(RecommendationEngine.detectTrackType(fileName: "bassoon.wav") == .bassoon)
+    }
+
+    @Test func phaseThirteenTomAndKickSubPhraseTableIsDeterministic() {
+        let cases: [(String, TrackType)] = [
+            ("rack tom.wav", .tomHi),
+            ("racktom.wav", .tomHi),
+            ("rack tom 1.wav", .tomHi),
+            ("racktom1.wav", .tomHi),
+            ("racktom 1.wav", .tomHi),
+            ("rack 1.wav", .tomHi),
+            ("tom 1.wav", .tomHi),
+            ("tom1.wav", .tomHi),
+            ("high tom.wav", .tomHi),
+            ("hi tom.wav", .tomHi),
+            ("tom high.wav", .tomHi),
+            ("rack high.wav", .tomHi),
+            ("rack tom 2.wav", .tomMid),
+            ("racktom2.wav", .tomMid),
+            ("racktom 2.wav", .tomMid),
+            ("rack 2.wav", .tomMid),
+            ("tom 2.wav", .tomMid),
+            ("tom2.wav", .tomMid),
+            ("mid tom.wav", .tomMid),
+            ("middle tom.wav", .tomMid),
+            ("med tom.wav", .tomMid),
+            ("rack mid.wav", .tomMid),
+            ("floor tom.wav", .tomFloor),
+            ("floortom.wav", .tomFloor),
+            ("floor.wav", .tomFloor),
+            ("floor 1.wav", .tomFloor),
+            ("floor tom 1.wav", .tomFloor),
+            ("floortom1.wav", .tomFloor),
+            ("floortom 1.wav", .tomFloor),
+            ("low tom.wav", .tomFloor),
+            ("tom low.wav", .tomFloor),
+            ("floor low.wav", .tomFloor),
+            ("ft.wav", .tomFloor),
+            ("ftom.wav", .tomFloor),
+            ("kick sub.wav", .kickSub),
+            ("kick_sub.wav", .kickSub),
+            ("subkick.wav", .kickSub),
+            ("sub kick.wav", .kickSub),
+            ("kick low.wav", .kickSub),
+            ("kick lf.wav", .kickSub),
+            ("kick low freq.wav", .kickSub),
+            ("kick low frequency.wav", .kickSub),
+            ("yamaha skrm100.wav", .kickSub),
+            ("skrm100.wav", .kickSub),
+            ("sub mic.wav", .kickSub),
+            ("kick sub mic.wav", .kickSub),
+        ]
+
+        for (fileName, expectedType) in cases {
+            #expect(RecommendationEngine.detectTrackType(fileName: fileName) == expectedType)
+        }
+    }
+
+    @Test func phaseThirteenRackTomAmbiguityUsesSetOrdering() {
+        #expect(RecommendationEngine.detectTrackTypes(fileNames: ["rack tom.wav"]) == [.tomHi])
+        #expect(RecommendationEngine.detectTrackTypes(fileNames: ["rack tom.wav", "racktom.wav"]) == [.tomHi, .tomMid])
+        #expect(RecommendationEngine.detectTrackTypes(fileNames: ["rack tom 2.wav", "rack tom.wav"]) == [.tomMid, .tomHi])
     }
 
     @Test func trackGainUsesLUFSMidpointAndPeakHeadroomCaps() {
@@ -286,6 +348,47 @@ struct RecommendationEngineTests {
         #expect(sampleResult.recommendation.warnings.contains("Kick sample kept below acoustic kick source."))
     }
 
+    @Test func kickSubUsesReinforcementMetadataTargetCapsAndWarnings() {
+        let engine = RecommendationEngine()
+        let metrics = trackMetrics(lufs: -50.0, peak: -30.0, truePeak: -30.0)
+        let recommendation = engine.recommendation(for: .kickSub, metrics: metrics)
+        let kick = analyzedTrack(name: "kick_in.wav", type: .kickIn, lufs: -31.0, finalGain: 0.0)
+        let sub = analyzedTrack(name: "kick_sub.wav", type: .kickSub, lufs: -29.0, finalGain: 0.0)
+        let bass = analyzedTrack(name: "bass.wav", type: .bass, lufs: -22.0, finalGain: 0.0)
+
+        let finalized = engine.finalizeTrackRecommendations([kick, sub, bass])
+        let subResult = finalized.first { $0.trackType == .kickSub }!
+
+        #expect(MixAssistantProfiles.family(for: .kickSub) == .drums)
+        #expect(MixAssistantProfiles.sourceType(for: .kickSub) == .mic)
+        #expect(MixAssistantProfiles.role(for: .kickSub) == .reinforcement)
+        #expect(MixAssistantProfiles.targetRange(for: .kickSub) == TargetRange(lower: -38.0, upper: -32.0))
+        #expect(MixAssistantProfiles.maxBoostLimit(for: .kickSub) == 4.0)
+        #expect(recommendation.rawGainDB == 15.0)
+        #expect(recommendation.finalGainDB == 4.0)
+        #expect(subResult.recommendation.finalGainDB == -8.0)
+        #expect(subResult.recommendation.warnings.contains("Kick sub kept below primary kick source."))
+        #expect(subResult.recommendation.warnings.contains("Kick sub may over-emphasize low end."))
+        #expect(subResult.recommendation.warnings.contains("Kick sub may conflict with bass guitar or bass synth."))
+        #expect(subResult.recommendation.warnings.contains("Kick sub is louder than the primary kick source."))
+    }
+
+    @Test func floorTomAddsLowEndConflictWarningsOnlyWhenContextExists() {
+        let engine = RecommendationEngine()
+        let floor = analyzedTrack(name: "floor_tom.wav", type: .tomFloor, lufs: -29.0, finalGain: 0.0)
+        let alone = engine.finalizeTrackRecommendations([floor])[0]
+        let withLowEnd = engine.finalizeTrackRecommendations([
+            floor,
+            analyzedTrack(name: "kick.wav", type: .kick, lufs: -31.0, finalGain: 0.0),
+            analyzedTrack(name: "bass.wav", type: .bass, lufs: -22.0, finalGain: 0.0),
+        ]).first { $0.trackType == .tomFloor }!
+
+        #expect(!alone.recommendation.warnings.contains("Floor tom may conflict with bass guitar."))
+        #expect(!alone.recommendation.warnings.contains("Floor tom may conflict with kick low end."))
+        #expect(withLowEnd.recommendation.warnings.contains("Floor tom may conflict with bass guitar."))
+        #expect(withLowEnd.recommendation.warnings.contains("Floor tom may conflict with kick low end."))
+    }
+
     @Test func sparseCymbalAccentsUseConservativeCaps() {
         let engine = RecommendationEngine()
         let kick = analyzedTrack(name: "kick.wav", type: .kick, lufs: -31.0, finalGain: 0.0)
@@ -361,6 +464,7 @@ struct RecommendationEngineTests {
             analyzedTrack(name: "snare_bottom.wav", type: .snareBottom, lufs: -20.0, finalGain: 0.0),
             analyzedTrack(name: "kick.wav", type: .kick, lufs: -31.0, finalGain: 0.0),
             analyzedTrack(name: "kick_sample.wav", type: .kickSample, lufs: -26.0, finalGain: 0.0),
+            analyzedTrack(name: "kick_sub.wav", type: .kickSub, lufs: -26.0, finalGain: 0.0),
             analyzedTrack(name: "bass_di.wav", type: .bassDI, lufs: -22.0, finalGain: 0.0),
             analyzedTrack(name: "bass_amp.wav", type: .bassAmp, lufs: -23.0, finalGain: 0.0),
             analyzedTrack(name: "bass_synth.wav", type: .bassSynth, lufs: -22.0, finalGain: 0.0),
@@ -382,6 +486,8 @@ struct RecommendationEngineTests {
         #expect(warnings(for: .snareBottom, in: finalized).contains("Snare bottom is louder than snare top; check phase/polarity and balance."))
         #expect(warnings(for: .kickSample, in: finalized).contains("Kick sample is louder than the acoustic kick source."))
         #expect(warnings(for: .kickSample, in: finalized).contains("Sample reinforcement may dominate the original drum source."))
+        #expect(warnings(for: .kickSub, in: finalized).contains("Kick sub may over-emphasize low end."))
+        #expect(warnings(for: .kickSub, in: finalized).contains("Kick sub may conflict with bass guitar or bass synth."))
         #expect(warnings(for: .bassDI, in: finalized).contains("Bass DI and bass amp both detected; evaluate combined bass balance."))
         #expect(warnings(for: .bassSynth, in: finalized).contains("Bass synth may conflict with kick/sub low end."))
         #expect(warnings(for: .guitarDI, in: finalized).contains("Guitar DI and guitar mic/IR both detected; avoid double-counting."))

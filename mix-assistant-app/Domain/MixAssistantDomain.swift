@@ -8,6 +8,7 @@ nonisolated enum TrackType: String, CaseIterable, Codable, Hashable, Identifiabl
     case kickIn = "kick_in"
     case kickOut = "kick_out"
     case kickSample = "kick_sample"
+    case kickSub = "kick_sub"
     case snare
     case snareTop = "snare_top"
     case snareBottom = "snare_bottom"
@@ -142,7 +143,7 @@ nonisolated extension TrackRole {
 nonisolated enum TrackMetadata {
     static func family(for trackType: TrackType) -> InstrumentFamily {
         switch trackType {
-        case .kick, .kickIn, .kickOut, .kickSample,
+        case .kick, .kickIn, .kickOut, .kickSample, .kickSub,
              .snare, .snareTop, .snareBottom, .snareSample,
              .tom, .tomHi, .tomMid, .tomFloor, .tomSample,
              .drumParallel:
@@ -179,7 +180,7 @@ nonisolated enum TrackMetadata {
 
     static func sourceType(for trackType: TrackType) -> SourceType {
         switch trackType {
-        case .kick, .kickIn, .kickOut,
+        case .kick, .kickIn, .kickOut, .kickSub,
              .snare, .snareTop, .snareBottom,
              .tom, .tomHi, .tomMid, .tomFloor,
              .hihat, .ride, .crash, .china,
@@ -228,7 +229,7 @@ nonisolated enum TrackMetadata {
              .snare, .snareTop,
              .bass, .bassDI, .bassAmp, .bassSynth:
             return .anchor
-        case .kickSample, .snareSample, .tomSample:
+        case .kickSample, .kickSub, .snareSample, .tomSample:
             return .reinforcement
         case .snareBottom:
             return .support
@@ -834,7 +835,8 @@ nonisolated struct MixAssistantAnalysisCoordinator {
     private nonisolated func result(from sources: [ImportedTrackSource], options: AnalysisOptions, fileErrors: [FileAnalysisError]) -> AnalysisResult {
         let profile = MixAssistantProfiles.resolveProfile(genre: options.genre, mixIntent: options.mixIntent)
         let engine = RecommendationEngine(profile: profile)
-        var tracks = sources.map { source in
+        let detectedTypes = engine.detectTrackTypes(fileNames: sources.map { $0.loadedFile.source.fileName })
+        var tracks = zip(sources, detectedTypes).map { source, detectedType in
             let name = source.loadedFile.source.fileName
             let metrics = source.metricsByMode[options.usesActiveRegionLUFS]
                 ?? measurementEngine.measure(source.loadedFile.analysisBuffer, usesActiveRegion: options.usesActiveRegionLUFS)
@@ -842,7 +844,7 @@ nonisolated struct MixAssistantAnalysisCoordinator {
                 name: name,
                 source: source.loadedFile.source,
                 metrics: metrics,
-                overrideType: options.typeOverrides[name]
+                overrideType: options.typeOverrides[name] ?? detectedType
             )
         }
         tracks = engine.finalizeTrackRecommendations(tracks)

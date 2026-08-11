@@ -6,7 +6,7 @@ struct MixAssistantDomainTests {
         let rawValues = TrackType.allCases.map(\.rawValue)
 
         #expect(rawValues == [
-            "kick", "kick_in", "kick_out", "kick_sample",
+            "kick", "kick_in", "kick_out", "kick_sample", "kick_sub",
             "snare", "snare_top", "snare_bottom", "snare_sample",
             "tom", "tom_hi", "tom_mid", "tom_floor", "tom_sample",
             "hihat", "overhead", "ride", "crash", "china", "room", "drum_parallel", "drum_fx",
@@ -50,7 +50,7 @@ struct MixAssistantDomainTests {
             "Orchestral Percussion", "Lead Vocals", "Background Vocals", "Unknown",
         ])
         #expect(MixAssistantProfiles.memberTypes(for: .drums).containsAll([
-            .kick, .kickIn, .kickOut, .kickSample, .snare, .snareTop, .snareBottom, .snareSample,
+            .kick, .kickIn, .kickOut, .kickSample, .kickSub, .snare, .snareTop, .snareBottom, .snareSample,
             .tom, .tomHi, .tomMid, .tomFloor, .tomSample, .hihat, .overhead, .ride, .crash, .china,
             .room, .drumParallel, .drumFX,
         ]))
@@ -135,7 +135,7 @@ struct MixAssistantDomainTests {
 
     private var expectedFamily: [TrackType: InstrumentFamily] {
         [
-            .kick: .drums, .kickIn: .drums, .kickOut: .drums, .kickSample: .drums,
+            .kick: .drums, .kickIn: .drums, .kickOut: .drums, .kickSample: .drums, .kickSub: .drums,
             .snare: .drums, .snareTop: .drums, .snareBottom: .drums, .snareSample: .drums,
             .tom: .drums, .tomHi: .drums, .tomMid: .drums, .tomFloor: .drums, .tomSample: .drums,
             .hihat: .cymbals, .overhead: .cymbals, .ride: .cymbals, .crash: .cymbals, .china: .cymbals,
@@ -158,7 +158,7 @@ struct MixAssistantDomainTests {
 
     private var expectedSourceType: [TrackType: SourceType] {
         [
-            .kick: .mic, .kickIn: .mic, .kickOut: .mic, .kickSample: .sample,
+            .kick: .mic, .kickIn: .mic, .kickOut: .mic, .kickSample: .sample, .kickSub: .mic,
             .snare: .mic, .snareTop: .mic, .snareBottom: .mic, .snareSample: .sample,
             .tom: .mic, .tomHi: .mic, .tomMid: .mic, .tomFloor: .mic, .tomSample: .sample,
             .hihat: .mic, .overhead: .overhead, .ride: .mic, .crash: .mic, .china: .mic,
@@ -179,7 +179,7 @@ struct MixAssistantDomainTests {
 
     private var expectedRole: [TrackType: TrackRole] {
         [
-            .kick: .anchor, .kickIn: .anchor, .kickOut: .anchor, .kickSample: .reinforcement,
+            .kick: .anchor, .kickIn: .anchor, .kickOut: .anchor, .kickSample: .reinforcement, .kickSub: .reinforcement,
             .snare: .anchor, .snareTop: .anchor, .snareBottom: .support, .snareSample: .reinforcement,
             .tom: .accent, .tomHi: .accent, .tomMid: .accent, .tomFloor: .accent, .tomSample: .reinforcement,
             .hihat: .support, .overhead: .support, .ride: .accent, .crash: .accent, .china: .accent,

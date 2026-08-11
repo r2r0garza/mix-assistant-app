@@ -46,6 +46,7 @@ nonisolated enum MixAssistantProfiles {
         .kickIn: TargetRange(lower: -34.0, upper: -28.0),
         .kickOut: TargetRange(lower: -34.0, upper: -28.0),
         .kickSample: TargetRange(lower: -40.0, upper: -34.0),
+        .kickSub: TargetRange(lower: -38.0, upper: -32.0),
         .snare: TargetRange(lower: -30.0, upper: -24.0),
         .snareTop: TargetRange(lower: -30.0, upper: -24.0),
         .snareBottom: TargetRange(lower: -38.0, upper: -32.0),
@@ -107,7 +108,7 @@ nonisolated enum MixAssistantProfiles {
     ]
 
     static let trackRoles: [TrackType: TrackRole] = [
-        .kick: .anchor, .snare: .anchor, .tom: .accent, .hihat: .support,
+        .kick: .anchor, .kickSub: .reinforcement, .snare: .anchor, .tom: .accent, .hihat: .support,
         .overhead: .support, .room: .pad, .drumParallel: .parallel, .drumFX: .fx,
         .bass: .anchor, .guitar: .support, .guitarLead: .melody, .vocalLead: .featured,
         .vocalBV: .reinforcement, .keys: .support, .synth: .pad, .unknown: .unknown,
@@ -145,6 +146,7 @@ nonisolated enum MixAssistantProfiles {
         "counter_melody_below_lead": 3.0,
         "snare_bottom_below_top": 8.0,
         "sample_below_primary": 4.0,
+        "kick_sub_below_primary": 6.0,
         "guitar_di_below_audible_source": 12.0,
         "sparse_accent_below_drums": 12.0,
         "orchestral_support_below_lead": 5.0,
@@ -168,6 +170,7 @@ nonisolated enum MixAssistantProfiles {
         TrackType.crash.rawValue: 3.0,
         TrackType.china.rawValue: 3.0,
         TrackType.kickSample.rawValue: 4.0,
+        TrackType.kickSub.rawValue: 4.0,
         TrackType.snareBottom.rawValue: 4.0,
         TrackType.snareSample.rawValue: 4.0,
         TrackType.tomSample.rawValue: 4.0,
@@ -182,7 +185,7 @@ nonisolated enum MixAssistantProfiles {
 
     static let groupTypes: [GroupName: [TrackType]] = [
         .drums: [
-            .kick, .kickIn, .kickOut, .kickSample,
+            .kick, .kickIn, .kickOut, .kickSample, .kickSub,
             .snare, .snareTop, .snareBottom, .snareSample,
             .tom, .tomHi, .tomMid, .tomFloor, .tomSample,
             .hihat, .overhead, .ride, .crash, .china, .room, .drumParallel, .drumFX,
@@ -410,7 +413,7 @@ nonisolated enum MixAssistantProfiles {
 
     private static func expandedTargetOffsets(_ offsets: [TrackType: Double]) -> [TrackType: Double] {
         let variantMap: [(TrackType, [TrackType])] = [
-            (.kick, [.kickIn, .kickOut]),
+            (.kick, [.kickIn, .kickOut, .kickSub]),
             (.snare, [.snareTop]),
             (.tom, [.tomHi, .tomMid, .tomFloor]),
             (.bass, [.bassDI, .bassAmp, .bassSynth]),

@@ -17,10 +17,18 @@ nonisolated struct RecommendationEngine {
         Self.detectTrackType(fileName: fileName)
     }
 
+    func detectTrackTypes(fileNames: [String]) -> [TrackType] {
+        Self.detectTrackTypes(fileNames: fileNames)
+    }
+
     static func detectTrackType(fileName: String) -> TrackType {
         let stem = normalizedClassificationStem(URL(fileURLWithPath: fileName).deletingPathExtension().lastPathComponent)
         let tokenizedStem = "_\(stem)_"
         let stemTokens = stem.split(separator: "_").map(String.init)
+
+        if rackTomAmbiguityKind(fileName) == .ambiguous {
+            return .tomHi
+        }
 
         for (trackType, keywords) in trackRules {
             if keywords.contains(where: { keyword in
@@ -32,6 +40,25 @@ nonisolated struct RecommendationEngine {
             }
         }
         return .unknown
+    }
+
+    static func detectTrackTypes(fileNames: [String]) -> [TrackType] {
+        var detectedTypes = fileNames.map(detectTrackType)
+        let ambiguousRackTomIndices = fileNames.indices.filter { rackTomAmbiguityKind(fileNames[$0]) == .ambiguous }
+
+        guard !ambiguousRackTomIndices.isEmpty else { return detectedTypes }
+
+        if ambiguousRackTomIndices.count == 1 {
+            detectedTypes[ambiguousRackTomIndices[0]] = .tomHi
+        } else {
+            detectedTypes[ambiguousRackTomIndices[0]] = .tomHi
+            detectedTypes[ambiguousRackTomIndices[1]] = .tomMid
+            for index in ambiguousRackTomIndices.dropFirst(2) {
+                detectedTypes[index] = .tom
+            }
+        }
+
+        return detectedTypes
     }
 
     func analyzeTrack(name: String, source: SourceMetadata, metrics: TrackMetrics, overrideType: TrackType? = nil) -> AnalyzedTrack {
@@ -107,7 +134,7 @@ nonisolated struct RecommendationEngine {
         let relationship = profile.relationshipPriorities
         let types = Set(tracks.map(\.trackType))
         let hasLeadVocal = types.contains(.vocalLead)
-        let hasKick = !types.isDisjoint(with: [.kick, .kickIn, .kickOut])
+        let hasKick = !types.isDisjoint(with: [.kick, .kickIn, .kickOut, .kickSub])
         let hasBass = !types.isDisjoint(with: [.bass, .bassDI, .bassAmp, .bassSynth])
         let hasOverheads = types.contains(.overhead)
         let hasBassDIAndAmp = types.contains(.bassDI) && types.contains(.bassAmp)
@@ -200,6 +227,12 @@ nonisolated struct RecommendationEngine {
                     warning: "Kick sample kept below acoustic kick source.",
                     track: &finalized
                 )
+            case .kickSub where kickAnchor != nil:
+                applyRelationshipCap(
+                    maxLevel: kickAnchor! - (relationship["kick_sub_below_primary"] ?? 6.0),
+                    warning: "Kick sub kept below primary kick source.",
+                    track: &finalized
+                )
             case .snareSample where snareAnchor != nil:
                 applyRelationshipCap(
                     maxLevel: snareAnchor! - (relationship["sample_below_primary"] ?? 4.0),
@@ -255,6 +288,14 @@ nonisolated struct RecommendationEngine {
                     addContextWarning("Kick sample is louder than the acoustic kick source.")
                 }
                 addContextWarning("Sample reinforcement may dominate the original drum source.")
+            case .kickSub:
+                addContextWarning("Kick sub may over-emphasize low end.")
+                if hasBass {
+                    addContextWarning("Kick sub may conflict with bass guitar or bass synth.")
+                }
+                if let kickAnchor, let subLevel = adjustedBeforeRelationshipCaps(track), subLevel > kickAnchor {
+                    addContextWarning("Kick sub is louder than the primary kick source.")
+                }
             case .snareSample where snareAnchor != nil:
                 if let snareAnchor, let sampleLevel = adjustedBeforeRelationshipCaps(track), sampleLevel > snareAnchor {
                     addContextWarning("Snare sample is louder than the acoustic snare source.")
@@ -277,6 +318,13 @@ nonisolated struct RecommendationEngine {
                 addContextWarning("Bass DI and bass amp both detected; evaluate combined bass balance.")
             case .bassSynth where hasKick || hasBass:
                 addContextWarning("Bass synth may conflict with kick/sub low end.")
+            case .tomFloor where hasBass || hasKick:
+                if hasBass {
+                    addContextWarning("Floor tom may conflict with bass guitar.")
+                }
+                if hasKick {
+                    addContextWarning("Floor tom may conflict with kick low end.")
+                }
             case .guitarDI, .guitarLeadDI:
                 if hasGuitarMicOrIR {
                     addContextWarning("Guitar DI and guitar mic/IR both detected; avoid double-counting.")
@@ -433,7 +481,7 @@ nonisolated struct RecommendationEngine {
                 ([.room], anchor - max(4.0, (relationship["room_below_drums"] ?? 8.0) - 2.0), "Room/ambience is too loud relative to close mics."),
                 ([.drumParallel], anchor - 3.0, "Parallel drum compression is too loud relative to close mics."),
                 ([.drumFX], anchor - 10.0, "Drum verb/FX is too loud relative to close mics."),
-                ([.kickSample, .snareBottom, .snareSample, .tomSample], anchor - 3.0, "Drum support or reinforcement layers are too loud relative to acoustic anchors."),
+                ([.kickSample, .kickSub, .snareBottom, .snareSample, .tomSample], anchor - 3.0, "Drum support or reinforcement layers are too loud relative to acoustic anchors."),
             ]
             for (types, ceiling, message) in checks where levels(types).contains(where: { $0 > ceiling }) {
                 status = "FAIL"
@@ -721,6 +769,30 @@ nonisolated private func tokenMatches(token: String, keyword: String) -> Bool {
     return !suffix.isEmpty && suffix.allSatisfy { $0.isNumber }
 }
 
+nonisolated private enum RackTomAmbiguityKind {
+    case none
+    case ambiguous
+}
+
+nonisolated private func rackTomAmbiguityKind(_ fileName: String) -> RackTomAmbiguityKind {
+    let stem = normalizedClassificationStem(URL(fileURLWithPath: fileName).deletingPathExtension().lastPathComponent)
+    let tokenizedStem = "_\(stem)_"
+    let tokens = stem.split(separator: "_").map(String.init)
+
+    let containsRack = tokens.contains("rack") || tokens.contains(where: { $0.hasPrefix("racktom") })
+    let containsTom = tokens.contains("tom") || tokens.contains(where: { $0.hasPrefix("racktom") })
+    let hasOrdinal = tokens.contains("1") || tokens.contains("2") || stem.hasSuffix("1") || stem.hasSuffix("2")
+    let hasPosition = tokens.contains("hi") || tokens.contains("high") || tokens.contains("mid") || tokens.contains("middle") || tokens.contains("med")
+
+    if tokenizedStem.contains("_rack_tom_"), !hasOrdinal, !hasPosition {
+        return .ambiguous
+    }
+    if containsRack, containsTom, !hasOrdinal, !hasPosition {
+        return .ambiguous
+    }
+    return .none
+}
+
 nonisolated private struct SuggestionKey: Hashable {
     var typeA: TrackType
     var typeB: TrackType
@@ -736,6 +808,18 @@ nonisolated private extension RecommendationEngine {
         .china: [
             "Sparse cymbal accent detected; avoiding aggressive normalization.",
             "China cymbal can become harsh quickly; recommendation is conservative.",
+        ],
+        .kickSub: [
+            "Kick sub should support low-end weight without dominating kick attack.",
+        ],
+        .tomHi: [
+            "High tom provides attack and articulation; keep it slightly brighter than lower toms.",
+        ],
+        .tomMid: [
+            "Mid tom carries the center body of tom fills.",
+        ],
+        .tomFloor: [
+            "Floor tom provides low-end support and can build up quickly.",
         ],
         .guitarDI: ["Guitar DI detected; may be a reamp source and not intended for mix balance."],
         .guitarLeadDI: ["Guitar DI detected; may be a reamp source and not intended for mix balance."],
@@ -754,6 +838,7 @@ nonisolated private extension RecommendationEngine {
 
     static let trackRules: [(TrackType, [String])] = [
         (.kickSample, ["kick_sample", "kick_samp", "kick_trigger", "kick_trig", "kick_repl", "kick_replacement"]),
+        (.kickSub, ["kick_sub", "subkick", "sub_kick", "kick_low", "kick_lf", "kick_low_freq", "kick_low_frequency", "yamaha_skrm100", "skrm100", "sub_mic", "kick_sub_mic"]),
         (.kickIn, ["kick_in", "kick_inside", "kick_inn", "kick_inner", "kik_in", "bd_in"]),
         (.kickOut, ["kick_out", "kick_outside", "kick_outer", "kik_out", "bd_out"]),
         (.kick, ["kick", "kik", "bd", "bass_drum"]),
@@ -762,9 +847,9 @@ nonisolated private extension RecommendationEngine {
         (.snareBottom, ["snare_bottom", "snare_down", "snare_lower", "snare_under", "snare_bot", "snr_bottom", "snr_down", "snr_bot", "sd_bottom", "sd_down", "sd_bot", "sn_bottom", "sn_down"]),
         (.snare, ["snare", "snr", "sd"]),
         (.tomSample, ["tom_sample", "tom_samp", "tom_trigger", "tom_trig", "tom_repl", "tom_replacement"]),
-        (.tomFloor, ["floor_tom", "tom_floor", "floor", "flr", "ftom", "tom_low", "low_tom"]),
-        (.tomHi, ["hi_tom", "high_tom", "tom_hi", "tom_high", "rack_tom_hi", "rack_hi"]),
-        (.tomMid, ["mid_tom", "tom_mid", "rack_tom", "rack_mid"]),
+        (.tomFloor, ["floor_tom", "tom_floor", "floortom", "floor", "floor_1", "floor_tom_1", "floortom1", "floortom_1", "flr", "ft", "ftom", "tom_low", "low_tom", "floor_low"]),
+        (.tomHi, ["hi_tom", "high_tom", "tom_hi", "tom_high", "rack_tom_1", "racktom1", "racktom_1", "rack_1", "tom_1", "tom1", "rack_high", "rack_tom_hi", "rack_hi"]),
+        (.tomMid, ["mid_tom", "middle_tom", "med_tom", "tom_mid", "rack_tom_2", "racktom2", "racktom_2", "rack_2", "tom_2", "tom2", "rack_mid"]),
         (.tom, ["tom", "flr"]),
         (.hihat, ["hihat", "hi-hat", "hh", "chh", "ohh"]),
         (.ride, ["ride", "rd"]),
@@ -817,8 +902,8 @@ nonisolated private extension RecommendationEngine {
     ]
 
     static let competingPairs: [(TrackType, TrackType)] = [
-        (.kick, .bass), (.kick, .keys), (.kick, .tom), (.snare, .vocalLead), (.snare, .guitar),
-        (.tom, .bass), (.tom, .guitar), (.bass, .guitar), (.bass, .keys), (.guitar, .vocalLead),
+        (.kick, .bass), (.kick, .keys), (.kick, .tom), (.kickSub, .bass), (.kickSub, .bassSynth), (.snare, .vocalLead), (.snare, .guitar),
+        (.tom, .bass), (.tomFloor, .bass), (.tomFloor, .kick), (.tom, .guitar), (.bass, .guitar), (.bass, .keys), (.guitar, .vocalLead),
         (.guitar, .keys), (.vocalLead, .vocalBV), (.overhead, .vocalLead), (.overhead, .guitar),
         (.hihat, .overhead), (.hihat, .vocalLead), (.keys, .vocalLead), (.synth, .vocalLead), (.synth, .guitar),
         (.kick, .bassDI), (.kick, .bassAmp), (.kick, .bassSynth), (.kick, .orchestralBass), (.kick, .timpani),
